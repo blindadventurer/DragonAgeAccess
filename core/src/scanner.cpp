@@ -156,6 +156,7 @@ unsigned g_questStampNext = 10;
 DWORD g_questPollAt = 0, g_questKeyAt = 0;
 size_t g_questCycle = 0;
 KeyState g_questKey;
+KeyState g_quickSave, g_quickLoad;  // F5 / F9, both games' default bindings
 
 // Walk in progress.
 bool g_walking = false;
@@ -466,7 +467,22 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
             // A creature not in play cannot be hit (Dragon Age II test 19:55: every
             // enemy attacked without health was one). Kept only if the catalogue
             // shows its health, which would mean the flag is wrong.
-            if (g_objHp[uid] > 0) {
+            // Hired companions waiting at camp are in the area too, not in play, yet
+            // with health (Стэн and пупсик at 160-190 m on the road, log 2026-11-24
+            // 02:47): the approval list (every hired companion) tells them apart.
+            static std::unordered_set<unsigned> s_comp;
+            static DWORD s_compAt = 0;
+            if (g_objHp[uid] > 0 && (s_compAt == 0 || GetTickCount() - s_compAt > 30000)) {
+                s_compAt = GetTickCount();
+                s_comp.clear();
+                std::wstring txt;
+                if (GfxCall(movie, "DAOAccess.Approval", {}, &txt))
+                    for (const std::wstring& line : SplitW(txt, L'\n')) {
+                        unsigned cid = (unsigned)_wtoi(line.c_str());
+                        if (cid) s_comp.insert(cid);
+                    }
+            }
+            if (g_objHp[uid] > 0 && !s_comp.count(uid)) {
                 contra += L" " + e.id;
             } else {
                 ++nSlept;
@@ -773,6 +789,50 @@ std::wstring DistText(double d) {
     return d < 1.5 ? std::wstring(L"рядом") : std::to_wstring((int)std::lround(d)) + L" м";
 }
 
+// Origins, the Circle Tower Fade (areas cir300-cir370). From the game files
+// (2026-11-24: .are placed objects, .utp templates, plot texts, talk table): the
+// passages need a form the hero learns there. Templates and their names:
+// cir000ip_fade_mouse_hole "Мышиная нора" (mouse form, from the mouse in the Raw
+// Fade), cir000ip_fade_spirit_portal "Дверь для духов" (spirit form, the templar
+// spirit of the Darkspawn Invasion), cir000ip_fade_golem_door "Тяжелая дверь"
+// (golem form, the cursed mage of Mage Asunder), fire (form "огненное создание",
+// the templar of the Burning Tower; abilities "Принятие формы: дух / огненное
+// создание / голем", talk table 337477-337482), cir000ip_fade_pedistal "Теневой пьедестал"
+// (travel between the islands), cir000ip_raw_fade_jump / _barr "Теневой портал".
+// Passages come in pairs whose tags end in _a and _b (cir310wp_mouse_1_a / _b);
+// using one end puts the hero at the other. Tags are matched first, the Russian
+// names when a tag says nothing.
+std::wstring FadeNeed(const Entry& e) {
+    std::wstring t = Lower(e.tag), n = Lower(e.name);
+    auto has = [](const std::wstring& s, const wchar_t* w) { return s.find(w) != std::wstring::npos; };
+    // English names (games without a Russian talk table): Mouse Hole, Spirit Door,
+    // Massive Door, Fade Pedestal, Fade Portal.
+    if (has(t, L"mouse") || has(n, L"мышиная нора") || has(n, L"mouse hole")) return L"нужна форма мыши";
+    if (has(t, L"spirit_portal") || has(t, L"wp_spirit") || has(n, L"дверь для духов") || has(n, L"spirit door"))
+        return L"нужна форма духа";
+    if (has(t, L"golem_door") || has(n, L"тяжелая дверь") || has(n, L"тяжёлая дверь") || has(n, L"massive door"))
+        return L"нужна форма голема";
+    if (has(t, L"fade_pedistal") || has(n, L"теневой пьедестал") || has(n, L"fade pedestal"))
+        return L"переход между островами Тени";
+    if (has(t, L"cir300ip_fade_portal") || has(n, L"теневой портал") || has(n, L"fade portal")) return L"теневой портал";
+    return L"";
+}
+
+// The other end of a paired Fade passage (same tag, _a <-> _b), as "второй конец:
+// 15 м, слева", or empty when the tag has no pair or the other end is not listed.
+std::wstring FadePartner(const Player& p, const Entry& e) {
+    std::wstring t = Lower(e.tag);
+    if (t.size() < 3 || t.compare(0, 3, L"cir") != 0) return L"";
+    if (t.size() < 2 || t[t.size() - 2] != L'_' || (t.back() != L'a' && t.back() != L'b')) return L"";
+    std::wstring other = t.substr(0, t.size() - 1) + (t.back() == L'a' ? L'b' : L'a');
+    for (const Entry& x : g_all) {
+        if (Lower(x.tag) != other) continue;
+        std::wstring dir = Direction(p, x);
+        return L"второй конец: " + DistText(Dist(p, x)) + (dir.empty() ? L"" : L", " + dir);
+    }
+    return L"";
+}
+
 void SpeakEntry(const Player& p, const wchar_t* why) {
     if (g_list.empty()) {
         LogLine(L"scan empty in category " + std::wstring(kCats[g_cat].name));
@@ -782,7 +842,13 @@ void SpeakEntry(const Player& p, const wchar_t* why) {
     const Entry& e = g_list[g_sel];
     g_selKey = e.Key();
     std::wstring dir = Direction(p, e);
+    std::wstring fade = FadeNeed(e);
+    if (!fade.empty()) {
+        std::wstring partner = FadePartner(p, e);
+        if (!partner.empty()) fade += L", " + partner;
+    }
     std::wstring say = (e.foe ? L"враг, " : L"") + KindWord(e) + NameWithState(e) +
+                       (fade.empty() ? L"" : L", " + fade) +
                        (e.count > 1 ? L", всего " + std::to_wstring(e.count) + L", ближайший" : L"") +
                        (e.extra == L"тело" ? L", тело" : L"") + L", " + DistText(Dist(p, e)) +
                        (dir.empty() ? L"" : L", " + dir) + L", " + std::to_wstring(g_sel + 1) + L" из " +
@@ -1984,6 +2050,13 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     for (int d = 0; d < 10; ++d)
         if (Pressed(g_slotKeys[d], d == 9 ? '0' : '1' + d) && !ctrl) slotKey = d;
     bool listKey = Pressed(g_listKey, VK_BACK);
+    // The game's quick save and quick load (F5, F9 in KeyBindings.ini of both games)
+    // gave no sound at all (2026-11-24: the save landed in QuickSave_1 unannounced).
+    // Only the game in front is checked: the save screen the game shows at once
+    // counts as a menu, and a press in that frame was lost (log 2026-11-24 09:13:32).
+    bool front = pid == GetCurrentProcessId();
+    if (Pressed(g_quickSave, VK_F5) && front) Speak(L"Быстрое сохранение", true);
+    if (Pressed(g_quickLoad, VK_F9) && front) Speak(L"Быстрая загрузка", true);
     if (usable && slotKey >= 0) { SlotKeyPressed(movie, slotKey); return; }
     if (usable && listKey) { SpeakQuickbar(movie); return; }
 

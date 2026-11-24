@@ -23,6 +23,7 @@
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 #include <iterator>
 #include <cstdio>
 #include <cstring>
@@ -674,9 +675,16 @@ using ItemAddedFn = void(__thiscall*)(void* party, void* item);
 ItemAddedFn g_origItemAdded = nullptr;
 
 struct QueuedItem {
-    ReceivedItem item;
+    ReceivedItem item;  // count: units received, 0 unknown, -1 decided in TakeReceivedItems
     ULONGLONG at;
+    void* ptr;
 };
+// Stack size last seen per item object. The handler gets the item that came in,
+// and again the party's own stack it merged into (2026-11-24: two poultices bought
+// gave x2 then x16 when the store closed; an herb picked up gave only x21, the whole
+// stack). So a stack size counts only as a change of a stack seen before, or for a
+// new object whose merge echo (same name, another object) follows.
+std::unordered_map<void*, int> g_lastStack;
 std::vector<QueuedItem> g_received;
 CRITICAL_SECTION g_receivedLock;
 
@@ -691,9 +699,15 @@ int ReadStackSize(void* item) {
 
 void __fastcall ItemAddedHook(void* party, void*, void* item) {
     if (item) {
-        QueuedItem q{{ObjectName(item), ReadStackSize(item)}, GetTickCount64()};
-        LogLine(L"item added: \"" + q.item.name + L"\" x" + std::to_wstring(q.item.count));
+        int stack = ReadStackSize(item);
+        QueuedItem q{{ObjectName(item), -1}, GetTickCount64(), item};
         EnterCriticalSection(&g_receivedLock);
+        auto seen = g_lastStack.find(item);
+        if (seen != g_lastStack.end()) q.item.count = stack > seen->second ? stack - seen->second : 0;
+        if (g_lastStack.size() > 2048) g_lastStack.clear();
+        g_lastStack[item] = stack;
+        LogLine(L"item added: \"" + q.item.name + L"\" x" + std::to_wstring(stack) +
+                (q.item.count >= 0 ? L" (+" + std::to_wstring(q.item.count) + L")" : L" (new to us)"));
         if (g_received.size() >= 64) g_received.erase(g_received.begin());
         g_received.push_back(std::move(q));
         LeaveCriticalSection(&g_receivedLock);
@@ -720,8 +734,23 @@ std::vector<ReceivedItem> TakeReceivedItems(unsigned maxAgeMs) {
     if (!g_origItemAdded) return out;
     ULONGLONG now = GetTickCount64();
     EnterCriticalSection(&g_receivedLock);
-    for (auto& q : g_received)
-        if (now - q.at <= maxAgeMs) out.push_back(q.item);
+    for (size_t i = 0; i < g_received.size(); ++i) {
+        const QueuedItem& q = g_received[i];
+        if (now - q.at > maxAgeMs) continue;
+        ReceivedItem r = q.item;
+        if (r.count < 0) {
+            // An object new to us: its size is what came in only when the merge into
+            // another object of the same name follows; that echo itself counts 0.
+            bool echoLater = false, echoOfEarlier = false;
+            for (size_t j = 0; j < g_received.size(); ++j) {
+                if (j == i || g_received[j].ptr == q.ptr || g_received[j].item.name != r.name) continue;
+                (j > i ? echoLater : echoOfEarlier) = true;
+            }
+            r.count = echoOfEarlier ? 0 : echoLater ? g_lastStack[q.ptr] : 0;
+            if (echoOfEarlier) continue;
+        }
+        out.push_back(r);
+    }
     g_received.clear();
     LeaveCriticalSection(&g_receivedLock);
     return out;

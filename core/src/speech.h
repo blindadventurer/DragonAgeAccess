@@ -11,3 +11,8 @@ void Speak(const std::wstring& text, bool interrupt);
 // The same, but the log gets "<скрыто>" instead of the text: what the player types
 // into input fields (an e-mail address, a name) never goes into the log file.
 void SpeakPrivate(const std::wstring& text, bool interrupt);
+
+// True when exactly this text was handed to Speak within the last ms
+// milliseconds (the last 16 lines are kept). Lets a reader skip saying again what
+// the player has just heard.
+bool SaidRecently(const std::wstring& text, unsigned long ms);

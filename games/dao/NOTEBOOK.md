@@ -540,6 +540,41 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     with coins: "Получено ... мед.". Pause with Space and wait 10 s: one "Пауза".
     Pick up an item; Claude then reads the "items alert" lines in the log.
 
+- Fixes v12 (2026-11-24, Claude played the player's save alone with keys sent by a
+  script and read the mod log; agent v42; deployed, tested by Claude in the game):
+  - Conversations: each line was read again from the start 0.4 s later (the reply
+    buttons go and the cursor took the line, 255 times in the logs). Now a text
+    just spoken only takes the cursor (log "item replaced quietly"); speech.cpp
+    SaidRecently. PROVEN 09:06 (Томас). The chosen reply going "недоступно" is no
+    longer read in conversations even when answered with the game's 1..9 keys.
+  - Notifications: a new alert re-read every older one (their clips shift); now
+    known by text (n-th copy of a text is its own key). Not yet seen in a test.
+  - Store quantity popup: Left / Right did nothing (its Slider_mc has SliderValue
+    but no UpArrow_mc; the game's arrows only call SliderValue.Increment /
+    Decrement). Agent Adjust does the same; "Больше нельзя / Меньше нельзя" at the
+    ends. PROVEN 09:16 (Бодан: "Количество, 2 из 2", price re-read).
+  - Received items: the game's handler runs twice, with the item that came and
+    with the stack it merged into (bought x2 then x16; herb x21 = whole stack). The
+    hook keeps each object's last stack size: a known stack counts its growth, a new
+    object counts only when the merge echo follows, else the name alone. PROVEN
+    09:20 ("Малая целебная припарка" x2 new, then x9 (+2)).
+  - World map: after choosing a place it said "<place>, сейчас отсюда не
+    отправиться"; now "В пути: <place>". PROVEN 08:48.
+  - Death screen: the cursor landed on "Выход"; now on "Загрузить последнюю игру".
+    Built, not seen yet.
+  - Quick save / load: F5 / F9 said nothing; now "Быстрое сохранение" / "Быстрая
+    загрузка" (game in front only). PROVEN 09:05 and 09:21. Note: the game's F9
+    loads the newest save of any kind, not the quick save.
+  - Level-up: Ctrl+Home / Ctrl+End = first / last item of the whole screen; the
+    finish button ("Далее", "Играть", *_nav_mc.next_mc) is the last. One-time hint
+    "Ctrl+End: кнопка Далее". Built, not seen yet (before: only through Прочее).
+  - Scanner: hired companions parked at camp (not in play, health known) left the
+    road lists (Стэн, пупсик at 160-190 m on a random encounter); they are told by
+    the approval list. Not yet seen in a test. FloatyLayer "undefined" not spoken.
+  - Fade hints (Circle Tower, see Puzzle map): scanner entries of Fade passages say
+    the form they need and where the other end of a pair is ("Мышиная нора, нужна
+    форма мыши, второй конец: 15 м, слева"). From game files only; NOT seen in the
+    game (the party never reached the tower, see Test log).
 ## Resources
 
 Community, tools, dumps and documentation found for this game, one link each with
@@ -1429,7 +1464,25 @@ HYPOTHESIS until seen in a log or a video. Area codes are .are names.
     Weisshaupt, three green portals, Sloth Demon). The biggest risk: a maze of
     islands, each passage needs a given form. Needs scanner names for portals,
     mouse holes, burning doors and a "current form" line.
-  - Gauntlet, urn230ar_the_gauntlet (Urn of Sacred Ashes): riddles in dialogue
+    Read from the files 2026-11-24 (scratch tools tlk.py, gff4.py, aredump.py,
+    names.py: .are placed objects, .utp templates, .plo journal texts, Russian talk
+    tables): islands cir300 Глубокая Тень (Raw Fade, hub), cir310 Горящая Башня,
+    cir320 Нашествие порождений тьмы, cir330 Маг на той стороне, cir340 Кошмар
+    храмовника, cir350 Вейсхаупт, cir360 the Sloth demon, cir361-370 companions'
+    dreams. Forms and where they come from (plot texts): mouse from the mouse
+    (cir300pt_raw_fade RAW_FADE_MOUSE_FORM_ACQUIRED), spirit from the templar spirit
+    of the Darkspawn Invasion, "огненное создание" (fire) from the templar of the
+    Burning Tower, golem from the cursed mage of Mage Asunder. Abilities "Принятие
+    формы: дух / огненное создание / голем" (core talk table 337477-337482).
+    Passages: 35 "Мышиная нора" (cir000ip_fade_mouse_hole), 9 "Дверь для духов"
+    (spirit_portal), 11 "Тяжелая дверь" (golem_door), 21 "Теневой пьедестал"
+    (island travel), 18 "Теневой портал" (Raw Fade), 91 fire bases (not usable,
+    no name); pairs by tag _a / _b (3 ends without a partner in the same area).
+    The journal texts of these plots already say what to do ("Преодолеть
+    укрепленную дверь ... не боитесь огня"), and the mod reads the journal (Delete).
+    Still to check in the game: names and usable flags live, whether the quickbar
+    poll says the form ("Включено: Принятие формы: ..."), the pedestal's menu.
+- Gauntlet, urn230ar_the_gauntlet (Urn of Sacred Ashes): riddles in dialogue
     (RIDDLE_OPEN_RIGHT_DOOR / WRONG_DOOR, wrong answer = a fight), the bridge
     (plt_urn230pt_bridge: GHOST_TILE_APPEARS, SOLID_TILE_APPEARS, PLAYER_FELL;
     12 triggers urn230tr_bridge_switch_01-12, urn230ip_bridge_puzzle.dlg,
@@ -1460,7 +1513,27 @@ What went wrong and how to avoid it.
 - The engine detector picked redist\PhysX_...exe as the main exe. The real game
   is bin_ship\DAOrigins.exe.
 
+- Scripted play (2026-11-24): never send Shift+Tab to a Steam game (opens the
+  Steam overlay; the mod's "previous widget" key has the same conflict for the
+  player); a key script must check the game window is in front before every key
+  (an Escape that reached Claude's window stopped the session for 5 hours).
+
 ## Backlog (not urgent)
+
+- Found 2026-11-24 while playing (not fixed):
+  - Steam overlay: Shift+Tab (the mod's previous widget) opens the Steam overlay
+    when it is on; offer another key or tell players to turn the overlay off.
+  - Camp: two exits "Карта мира" (14440 works, 14442 at 9 m: the hero walks there
+    and nothing happens); the same pair on the road encounters.
+  - Combat: style 0 floaties (every enemy ability: "Вытягивание жизни",
+    "Отводящая порча") queue up and delay health and kill news.
+  - "Отряд держит позицию" / "снова следует" spoken in a burst when the game
+    window loses and regains focus; hold is on in the saves (H every load).
+  - Home in a fight after the hero falls still says "Моё здоровье 0%" for him.
+  - Level-up: branch headings ("Воин") take a key press of their own.
+  - Random encounter "Вероломный путь" (ghosts, Большой призрак) on the way to
+    Lake Calenhad wiped the level 6 party four times on easy (DifficultyLevel=0),
+    from Redcliffe and from camp; the tower could not be reached.
 
 - Found in the log of 2026-11-21/22 (test log), offered to the player 2026-11-22,
   not chosen yet:
@@ -1780,3 +1853,11 @@ One line per in-game test: date, what was tested, result.
   на эту цель"), received item names (lists empty). Fixes v10 built for both.
 - 2026-11-22 17:28-17:31 (player, Steam, Fixes v10): Shock and Lightning cast
   with Enter on a Hurlock in combat, both hit (cast pending -> 1). PASSED.
+- 2026-11-24 02:35-09:21 (Claude alone, player asleep; Айдан warrior, level 6,
+  camp -> Redcliffe): world map travel, party picker, store, conversations, level-up
+  of Алистер, scanner and walk worked. Fixes v12 found and proven as listed under
+  Stages (Fixes v12). Frida reached the game only through Frida Gadget (see
+  NOTEBOOK.md). Lost: 03:13-08:39 (session stopped by a scripted Escape). The road
+  to the Circle Tower was blocked by the "Вероломный путь" ambush (4 wipes). Story
+  left as before Томас in Redcliffe (QuickSave at camp 09:21; AutoSave_2 09:10 is
+  after the talk with банн Теган, made while testing).

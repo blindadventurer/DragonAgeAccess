@@ -12,7 +12,7 @@
 //   button  : any clip with SimulateButtonPush, or a plain onRelease handler
 
 var A = new Object();
-A.ver = 41;  // 41: DA2 attribute rows read their own value, upgrades kept in their ability's chain; 40: floating texts (ambient dialogue, messages over heads, status line); 39: pause in Combat, NewItems (names of received items); 38: DA2 ability trees in chains (ability, then its upgrades), learnable counts; 37: DA2 level-up and journal labels (stats, points, nav icons), only the open ability tree, short multi-line texts by sentence; 36: DA2 list rows by NumEntries and VisibleListIndex; 35: codex names, long texts by paragraph, money alerts, pause state; 34: button labels not listed twice, DA2 ability trees; 33: DA2 attribute rows
+A.ver = 42;  // 42: store quantity slider steps (SliderValue without arrows); 41: DA2 attribute rows read their own value, upgrades kept in their ability's chain; 40: floating texts (ambient dialogue, messages over heads, status line); 39: pause in Combat, NewItems (names of received items); 38: DA2 ability trees in chains (ability, then its upgrades), learnable counts; 37: DA2 level-up and journal labels (stats, points, nav icons), only the open ability tree, short multi-line texts by sentence; 36: DA2 list rows by NumEntries and VisibleListIndex; 35: codex names, long texts by paragraph, money alerts, pause state; 34: button labels not listed twice, DA2 ability trees; 33: DA2 attribute rows
 _global.DAOAccess = A;
 
 A.Clean = function(s) {
@@ -1070,6 +1070,19 @@ A.Unfocus = function() {
 A.Adjust = function(path, dir) {
     var c = eval(path);
     if (c == undefined) return "missing";
+    if (c.SliderValue != undefined && c.UpArrow_mc == undefined) {
+        // Quantity slider of the "how many to buy / sell" popup (PopupLayer
+        // ShowItemSplitDialog): its ArrowUp_mc / ArrowDown_mc are not inside the
+        // slider and only call SliderValue.Increment / Decrement, which notifies the
+        // game (GUIPopupLayer.ItemSplitAmount). Do the same. Before (log 2026-11-24
+        // 02:50:35) the press went to a missing UpArrow_mc and nothing changed.
+        var sv = c.SliderValue;
+        var was = Number(sv.m_Value);
+        if (dir > 0) sv.Increment();
+        else sv.Decrement();
+        if (Number(sv.m_Value) == was) return "edge";
+        return String(sv.m_Value) + " из " + String(sv.m_UpperBound);
+    }
     if (c.SliderValue != undefined) {
         if (dir > 0) c.UpArrow_mc.SimulateButtonPush();
         else c.DownArrow_mc.SimulateButtonPush();

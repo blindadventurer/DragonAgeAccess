@@ -38,6 +38,14 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-24 (player asleep, gave Claude the game; Origins Fixes v12, agent v42,
+  games\dao\NOTEBOOK.md Stages): shared changes built for both games, deployed to
+  Origins only, NOT committed. Shared parts to check in Dragon Age II too: a line
+  just spoken is not read again when the cursor moves onto it (speech.cpp
+  SaidRecently), notifications known by text, Ctrl+Home / Ctrl+End, F5 / F9
+  spoken, store quantity slider. Circle Tower Fade hints built from game files,
+  not seen in the game.
+
 - 2026-11-22 late, release v0.4.0 (player: fix the Dragon Age II level-up, then a
   release with all new changes; chose "release at once" over testing first): agent
   v41 (Dragon Age II attribute values, ability upgrades in their chains, tree opens on
@@ -200,9 +208,17 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 - Quick disassembly without Ghidra: Python capstone (pip --user, 2026-11-22) with
   pefile on the unpacked exe, a few lines in the scratchpad (map VA - ImageBase
   with pe.get_data).
-- Frida 17.27 (MCP server "frida" and the Python package): proven 2026-11-22 to see
-  the running DAOrigins.exe (process list only, no attach yet). Attaching to the
-  player's running game needs their OK each time.
+- Frida 17.27 (MCP server "frida" and the Python package): attach to DAOrigins.exe
+  times out (TransportError, 2026-11-22 and 2026-11-24) while a 32-bit cmd.exe
+  attaches in 1 s and our own remote thread with LoadLibraryW works. HYPOTHESIS:
+  Frida's 32-bit injector fails on the LAA game, whose free memory lies above 2 GB
+  (the gadget loaded at 0x83FF0000). Route that works (2026-11-24): Frida Gadget
+  17.27.4 x86 (C:\tools\frida-gadget\frida-gadget-x86.dll from the Frida GitHub
+  release; config beside it: listen 127.0.0.1:27052, on_load resume) loaded into the
+  running game by CreateRemoteThread(LoadLibraryW); then
+  frida.get_device_manager().add_remote_device('127.0.0.1:27052').attach('Gadget').
+  Proven: a script ran and an Interceptor hook on 0x6313A0 logged item stacks. The
+  gadget stays loaded until the game exits.
 - Ideas offered 2026-11-22: the scanner taking the engine's own object list
   instead of walking ids with gaps (CHOSEN by the player the same day; Origins
   built and deployed, NOT tested, games\dao\NOTEBOOK.md Stages, Scanner, Object
@@ -424,6 +440,12 @@ player (the question was left open):
   compared line by line with both old projects (only the changes listed under Status).
 
 ## Pitfalls
+
+- Playing the game by script (2026-11-24): a key sent while Claude's own window had
+  the focus (Escape) interrupted Claude's running command, and the session waited
+  from 03:13 to 08:39 while the player slept. Every key now goes only when
+  GetForegroundWindow is the game (scratch keys.py aborts otherwise). Never send
+  Shift+Tab to a Steam game: it opens the Steam overlay.
 
 - Bash heredocs here lose backslashes inside Python string literals; write such
   scripts to a file with the Write tool and run them from there.

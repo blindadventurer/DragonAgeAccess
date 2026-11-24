@@ -817,12 +817,20 @@ void AnnouncePassive(void* movie, MovieState& st) {
         return;
     }
     std::unordered_set<std::wstring> now;
+    std::unordered_map<std::wstring, int> seen;  // notification text -> times met in this scan
     for (const Item& it : st.items) {
         if (floaty && it.path.find(L"PauseIndicator") == std::wstring::npos) continue;
         if (textPopup && IsWidget(it)) continue;  // a tutorial's "Закрыть"
         std::wstring key = textPopup ? it.path + L"|" + it.label : it.path;  // a changed text is new
+        // Notifications: a new alert shifts the older ones into other clips, which
+        // read them all again ("Редклиф, Кодекс обновлен, Алистер одобряет (+2)"
+        // twice, log 2026-11-24 02:58:48). Known by their text instead; the n-th
+        // copy of a text is its own key, so the same alert coming twice is still said.
+        if (notif) key = L"#" + std::to_wstring(++seen[it.label]) + L"|" + it.label;
         now.insert(key);
-        if (st.passive.count(key) || it.label.empty()) continue;
+        // "undefined": a FloatyLayer movie just made, before its pause sign has text
+        // (spoken aloud, log 2026-11-24 03:00:04).
+        if (st.passive.count(key) || it.label.empty() || it.label == L"undefined") continue;
         LogLine(L"passive " + st.file + L" \"" + it.label + L"\"");
         // An items alert (agent value "3|<token>") says only "Предметы получены" and
         // its catalogue entry holds no names (log 2026-11-22 00:07:22). The names are
@@ -1354,6 +1362,11 @@ void AnnounceScreen(void* movie, const MovieState& st, const wchar_t* why) {
         s_hinted = true;
         Speak(L"Разделы: стрелки влево и вправо", false);
     }
+    static bool s_levelHinted = false;  // once per game session
+    if (!s_levelHinted && st.file == L"LevelUp") {
+        s_levelHinted = true;
+        Speak(L"Ctrl+End: кнопка Далее", false);
+    }
     static bool s_treeHinted = false;  // Dragon Age II tree keys, once per game session
     if (!s_treeHinted && first < st.items.size() && !st.items[first].chain.empty()) {
         s_treeHinted = true;
@@ -1477,7 +1490,27 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
                 Speak(L"Вверх и вниз: способности, вправо: их улучшения, Ctrl со стрелками: то, что можно изучить", false);
             }
         } else {
-            MoveTo(movie, st, own != SIZE_MAX ? own : std::min(g_curIndex, st.items.size() - 1), L"replaced");
+            size_t to = own != SIZE_MAX ? own : std::min(g_curIndex, st.items.size() - 1);
+            // Death screen: its buttons come after the text and the cursor landed on
+            // "Выход" (log 2026-11-24 08:57:44), one Enter from quitting the game.
+            // Take "Загрузить последнюю игру" (Resume_mc) instead.
+            if (st.file == L"DeathScreen")
+                for (size_t i = 0; i < st.items.size(); ++i)
+                    if (st.items[i].path.find(L"Resume_mc") != std::wstring::npos) { to = i; break; }
+            // Conversations: the new line is read as a changed text, and the reply
+            // buttons go 0.4 s later, which moved the cursor onto that same line and
+            // read it again from the start (255 times in the logs up to 2026-11-24).
+            // A text just spoken only takes the cursor.
+            // (Not only texts: the death screen's "Загрузить последнюю игру" was said
+            // twice the same way, log 2026-11-24 08:49:25.)
+            if (SaidRecently(Describe(st, to) + PositionSuffix(st, to), 3000) || SaidRecently(Describe(st, to), 3000)) {
+                g_curIndex = to;
+                g_curPath = st.items[to].path;
+                g_curSpoken = Describe(st, to);
+                LogLine(L"item replaced quietly " + std::to_wstring(to + 1) + L" " + st.file + L" (just spoken)");
+            } else {
+                MoveTo(movie, st, to, L"replaced");
+            }
         }
     } else {
         g_curIndex = idx;
@@ -1519,8 +1552,21 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
         // A pressed button that just turned disabled (a chosen conversation reply,
         // test 19:24: "2. ..., недоступно" after every answer) is not news.
         std::wstring nowSaid = Describe(st, g_curIndex);
-        bool justDisabled = (int)(g_watchUntil - now) > 0 && nowSaid == g_curSpoken + L", недоступно";
-        if (justDisabled) g_curSpoken = nowSaid;
+        // The game's own 1..9 keys answer without our press, so in a conversation
+        // the chosen reply going disabled is never news either (log 2026-11-24 02:55).
+        bool justDisabled = ((int)(g_watchUntil - now) > 0 || st.file == L"conversation") &&
+                            nowSaid == g_curSpoken + L", недоступно";
+        // World map: the pin just pressed turns read-only while the party travels,
+        // which read "<place>, сейчас отсюда не отправиться" (log 2026-11-24 02:47:29).
+        const std::wstring kNoTravel = L", сейчас отсюда не отправиться";
+        bool travelling = (int)(g_watchUntil - now) > 0 && st.file == L"WorldMap" &&
+                          nowSaid.size() > kNoTravel.size() &&
+                          nowSaid.compare(nowSaid.size() - kNoTravel.size(), kNoTravel.size(), kNoTravel) == 0 &&
+                          g_curSpoken.find(L"можно отправиться") != std::wstring::npos;
+        if (travelling) {
+            g_curSpoken = nowSaid;
+            Speak(L"В пути: " + nowSaid.substr(0, nowSaid.size() - kNoTravel.size()), true);
+        } else if (justDisabled) g_curSpoken = nowSaid;
         else if (nowSaid != g_curSpoken) SpeakItem(st, g_curIndex, L"changed");
     }
     // After a press or a move: read texts that appeared or changed (descriptions).
@@ -1579,6 +1625,14 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
             break;
         case K_HOME:
         case K_END:
+            // Ctrl+Home / Ctrl+End: first / last item of the whole screen, whatever
+            // section or ability chain the cursor is in. The level-up screen's
+            // "Далее" / "Играть" is its last item (SpellsTalents_nav_mc.next_mc),
+            // reached before only through the sections (log 2026-11-24 08:54-08:55).
+            if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) {
+                MoveTo(movie, st, k == K_HOME ? 0 : n - 1, k == K_HOME ? L"ctrl-home" : L"ctrl-end");
+                break;
+            }
             if (cur.listTotal > 0 &&
                 MoveInList(movie, st, k == K_HOME ? 0 : cur.listTotal - 1, k == K_HOME ? L"home" : L"end")) {
                 break;  // first / last of the whole scrolling list
@@ -1651,6 +1705,7 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
                 // Dragon Age II attribute rows (agent A.IsAttrRow): why nothing changed.
                 if (r == L"nopoints") Speak(L"Нет свободных очков", true);
                 else if (r == L"nospent") Speak(L"Сюда в этот раз очки не добавлялись", true);
+                else if (r == L"edge") Speak(k == K_RIGHT ? L"Больше нельзя" : L"Меньше нельзя", true);
                 SnapshotTexts(st, now);
                 st.lastScan = 0;  // rescan next frame; a new value is spoken as a change
             } else if (cur.kind == L"picker") {

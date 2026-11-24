@@ -76,10 +76,24 @@ void SpeechStart(const std::wstring& modDir) {
     if (t) CloseHandle(t);
 }
 
+// The last lines handed to Speak, with the tick they were queued (SaidRecently).
+static std::deque<std::pair<std::wstring, DWORD>> g_recent;
+
+bool SaidRecently(const std::wstring& text, DWORD ms) {
+    if (text.empty()) return false;
+    DWORD now = GetTickCount();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    for (const auto& r : g_recent)
+        if (r.first == text && now - r.second <= ms) return true;
+    return false;
+}
+
 static void Queue(const std::wstring& text, bool interrupt, bool secret) {
     if (text.empty()) return;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
+        g_recent.push_back({text, GetTickCount()});
+        if (g_recent.size() > 16) g_recent.pop_front();
         if (interrupt) g_queue.clear();
         g_queue.push_back(Line{text, interrupt, secret});
     }
