@@ -29,6 +29,9 @@ struct RawObject {
     // Placeables: the two actions of the current state (placeable_interactions.gda:
     // 1 Open, 2 Close, 3 Unlock, 5 Use, 6 Examine, 10 Dialog, 11 Loot, 15 Area Transition).
     unsigned short act0 = 0, act1 = 0;
+    // Placeables: the catalogue Appearance (row of placeable_types.gda); 0 unknown.
+    // Origins: u16 at +0x4F0 (proven 2026-11-24 on four objects of Circle Tower level 2).
+    unsigned short appearance = 0;
     // The object is in play. False for objects switched off by the designers or a
     // plot: reserve waves, ambushes, people of a later scene, companions parked
     // outside the party, chargen fake heroes.
@@ -69,6 +72,15 @@ struct ReceivedItem {
     int count = 1;
 };
 std::vector<ReceivedItem> TakeReceivedItems(unsigned maxAgeMs);
+
+// Half width in metres of a door-type placeable (placeable_types.gda BaseType 1 Door:
+// doors, gates, portcullises, visible and invisible area transitions such as the
+// Circle Tower blood mage barrier), 0 for anything else or when the game's layer
+// cannot tell. The navigation closes such an object when it cannot be opened.
+float DoorHalfWidth(const RawObject& o);
+// True for a door whose state is broken open (no action left): the way is free.
+// False when the game's layer cannot tell.
+bool DoorBroken(const RawObject& o);
 
 // Captured mode instances (nullptr until the mode ran a virtual call).
 void* ExploreMode();

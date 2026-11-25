@@ -132,6 +132,14 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   also self-centred ones (Вихрь).
 - Autowalk (autowalk): in progress. End walks to the scanner entry (proven 19:57,
   "Иду: Маг" -> "Пришли: Маг").
+- Navigation v1 (2026-11-25 evening, built and deployed, NOT tested): the shared nav
+  (routes on the game's path grid, closed doors, Ctrl+End "куда дальше", ", не дойти" in
+  scanner lines) now runs here too: src\navgrid.cpp reads the grid (Proven facts, Path
+  grid); EnumObjects takes the ids from the engine object list (Proven facts), the id
+  walk stays the fallback; the first three lists are compared with a walk in the log
+  ("objects: list N ids, M read in X ms; walk K in Y ms"). Doors: door words in tags and
+  names (no appearance yet), no broken state in this game. Check: End walks with "nav:
+  route N legs" in the log, no false ", не дойти", Ctrl+End.
 - Game world so far (player test 00:34-00:36): conversations read (subtitle
   lines, VO English), tutorial popups read ("Бой. Щелкните правой кнопкой...",
   Закрыть). HUD movies: CombinedHUD, Quickbar, FloatyLayer. Before this build there
@@ -229,6 +237,41 @@ Each decision with its reason, so it is not reopened by accident.
 ## Proven facts
 
 Each fact with how it was proven (file and line, log line, in-game test).
+
+- Decrypted exe (2026-11-25 18:43): pe-sieve 0.4.1.1 /pid /imp 3 /dmode 1 on the running
+  Steam game at the start menu -> games\da2\work\DragonAge2.dump.exe (not in git, SHA-256
+  e2c3d7a2...adee, .text entropy 6.38 = plain code; 921 imports listed in
+  work\dump\process_6216\400000.DragonAge2.exe.imports.txt). Imported into the project's
+  Ghidra project as /DragonAge2.dump.exe-38f3bc. It holds the game's .data as it was at
+  the menu. No "COMMAND_" names in this exe (Origins has 577): the script command table
+  must be found by shape.
+- Path grid (capstone on the dump, 2026-11-25; same engine code as Origins, other
+  offsets): PathMap_GetTerrain 0x83BFF0 (cells +0x24, rows +0x14, cols +0x10, & 0xF,
+  9 outside), occupancy 0x83C030 (bits 4-5) and 0x83C070 / 0x83C0C0 (bits 6-7),
+  PathMap_WorldToRow 0x83C2E0 ((y - [+0x20] - [+4]) / [+0x18] + 0.5), heights s16 at
+  +0x28 (0x83C1F0). Grid = origin x +0, y +4, cols +0x10, rows +0x14, cell +0x18,
+  offset +0x20, cells +0x24, heights +0x28. Grid lookup 0x841C50 (thiscall P, position
+  with the area key at +0x20): X = *P, holder = 0x77B3A0(X, key) (hash map, end node
+  *(X + 0x18), value at node + 0x10), grid = *holder, used when cols and rows > 0;
+  its one caller 0x589BCF takes P = *(app + 0x148), app = *(0xD54494). Read live at
+  the start menu (games\da2\tools\pathmap2.py): app, P and X valid, end node points to
+  itself (no area loaded, no grids). PROVEN in an area the same evening (18:48, the
+  prologue "Моровые земли" loaded by the player): one node (next +0, holder at
+  node +0x10), grid 514 x 514, cell 0.5, offset 0.25, origin (-64.5,-128.5), terrain
+  1/2/6 walkable (14 927 cells), 8-11 blocked, 12 outside (most cells); the picture
+  (pathmap2.py <png>) is the winding mountain path of the prologue.
+- Engine object list (capstone 2026-11-25, read live 18:55): GetObjectManager 0x90C680 =
+  mov eax,[0xD68238]; the lookup 0x5A70C0 -> 0x8A23C0 -> 0x9157A0(id, 1) -> map find
+  0x7C3190: end node *(m + 0x1C), size *(m + 0x20), list node +0 next, +8 key (id),
+  +0xC value. games\da2\tools\objlist2.py D68238 listed 369 ids (= size), 1..2216, in
+  the prologue. The scanner still walks ids (objects.cpp EnumObjects); this list can
+  replace the walk as in Origins.
+- Script commands (2026-11-25): handlers stored as "mov [reg + id*4], handler" after
+  "mov reg, [esi + 0xC]"; games\da2\tools\cmdtable2.py finds 639 ids (max 938) ->
+  games\da2\work\commands.txt. VM stack pops: 0x9199A0 int, 0x9199F0 float, 0x919AF0
+  string, 0x919D40 object (VM count +0x1A20, types +0x1A30, values +0x1A34). Ids differ
+  from Origins in places (no handler at Origins' 660 GetPartyPlotFlag); names must come
+  from the game's compiled scripts (ACTION opcodes of .ncs next to known calls).
 
 - Steam copy (2026-11-20): appmanifest_1238040.acf in F:\SteamLibrary\steamapps
   (installdir "Dragon Age II"); the installer's /find finds it through the Steam

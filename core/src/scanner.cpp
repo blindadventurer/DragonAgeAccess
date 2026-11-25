@@ -12,10 +12,13 @@
 //        while walking repeats the order
 //   Delete  the current quest's journal text (again within 15 s: the next open quest);
 //        changed quest texts are also read out by themselves while exploring
-//   ] / [  nearest enemies within 40 m
+//   ] / [  nearest enemies within 40 m; an enemy's line says its health and which
+//        way it faces you (смотрит на вас / к вам боком / к вам спиной)
+//   Shift+Enter  walk behind the selected enemy and attack it there
 //   F1..F4 (the game's party selection) are followed by the selected name;
 //   Shift+Home  everyone's health and distance; Shift+End  companions come to the
 //        controlled character; the game's H (hold position) is spoken
+//   Ctrl+Backspace / Ctrl+1..9  the game's plot action buttons (Fade forms, armies)
 //   Backspace  quickbar list (keys 1..0 with ability names and readiness); the
 //        game's 1..0 are echoed, cooldown ends and sustained on/off are spoken
 // PageUp/PageDown are the games' secondary zoom keys; the installer frees them in
@@ -36,60 +39,16 @@
 #include "gfx.h"
 #include "log.h"
 #include "move.h"
+#include "nav.h"
 #include "objects.h"
 #include <unordered_map>
 #include <unordered_set>
 #include "scanner.h"
 #include "speech.h"
+#include "scan_internal.h"
 
-namespace {
+namespace scan {
 
-constexpr double kMetresPerUnit = 1.0;  // proven: "Главный зал, рядом" after walking onto it
-constexpr DWORD kStaleMs = 3000;
-constexpr double kStaleMove = 5.0;
-constexpr double kArrive = 2.5;         // metres: arrival
-constexpr DWORD kStuckMs = 3000;        // no movement this long while walking: stopped
-                                        // (1.5 s was too short: the path to the cook was
-                                        // still being found, test 2026-11-17 03:33)
-
-// Kinds: note (map note), exit (area transition, or a map note with the exit
-// icon), quest, giver, party, creature (hostile), person (friendly, has a
-// conversation), extra (friendly, nothing to say: a статист), object.
-struct Entry {
-    std::wstring kind, id, name, extra, tag;
-    std::wstring origin;  // "mention" entries: the kind of the entry they copy
-    unsigned short act0 = 0, act1 = 0;  // placeables: the game's two actions now
-    double x = 0, y = 0;
-    bool hpKnown = true;  // creatures: the catalogue gives a health total
-    // A catalogue entry (quest target, quest giver) that is a live hostile creature:
-    // it belongs in Враги too (test 2026-11-21 23:46: the Sloth demon was quest:320
-    // and could only be attacked from Задания).
-    bool foe = false;
-    int count = 1;        // > 1: a folded group of this many with the same name (nearest kept)
-    std::wstring Key() const {
-        if (count > 1) return kind + L":g:" + name;
-        return kind + L":" + (id.empty() ? name : id);
-    }
-};
-
-struct Category { const wchar_t* name; const wchar_t* kinds; };
-const Category kCats[] = {
-    {L"Все", L"note quest giver party creature person object exit loot"},  // статисты only in their own
-    {L"Персонажи", L"person giver party"},
-    {L"Статисты", L"extra"},
-    {L"Добыча", L"loot"},  // bodies and containers to search (player request 2026-11-18)
-    {L"Объекты", L"object"},
-    {L"Выходы", L"exit"},
-    {L"Места", L"note"},
-    {L"Задания", L"quest giver mention"},
-    {L"Отряд", L"party"},
-    {L"Враги", L"enemy"},  // live hostile creatures: ] and [ jump here
-};
-constexpr int kCatCount = sizeof(kCats) / sizeof(kCats[0]);
-// The same name this many times or more in one list folds into one entry.
-constexpr int kFoldMin = 3;
-
-struct KeyState { bool down = false; };
 
 std::vector<Entry> g_list;
 std::vector<Entry> g_all;  // every entry of the last refresh, all categories
@@ -111,19 +70,16 @@ std::unordered_map<unsigned, double> g_objHp;
 std::unordered_set<unsigned> g_unreachable;  // enemies an attack could not reach, this area
 // Creatures seen not in play in this area (RawObject::inPlay), to log when one wakes.
 std::unordered_set<unsigned> g_dormantSeen;
-constexpr DWORD kCreatureNameMs = 4000;
 // In a fight hostility is asked again sooner: creatures that turn hostile as the
 // fight begins (Часовой 1283, test 2026-11-22 03:06:41) kept the cached friendly
 // answer, so "Бой!" came with no enemy and Враги stayed empty for 3 s.
 bool g_inFight = false;  // set by CombatTick
-constexpr DWORD kFightNameMs = 1500;
 DWORD CreatureNameMs() { return g_inFight ? kFightNameMs : kCreatureNameMs; }
 // Every cached creature answer counts as old (fight start).
 void AgeCreatureNames() {
     DWORD old = GetTickCount() - 100000;
     for (auto& [id, at] : g_objNamesAt) at = old;
 }
-constexpr double kRecheckRange = 60.0;
 // Last Refresh timing parts (ms), logged when the whole took long.
 double g_tEnum = 0, g_tNames = 0;
 size_t g_tAsked = 0;
@@ -135,20 +91,6 @@ double NowMs() {
     QueryPerformanceCounter(&c);
     return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
 }
-constexpr unsigned kMaxObjectId = 8000;
-
-constexpr int kQuestCat = 7;           // "Задания"
-constexpr double kEnemyRange = 40.0;   // ] / [ : enemies this close only (test 17:23: 55 soldiers
-                                       // over the whole castle, [ jumped to one 115 m away)
-constexpr double kDoorNoteRange = 12.0;  // a door is labelled with the nearest map note this close
-
-// Journal quests (agent DAOAccess.Quests), polled while exploring so a changed
-// quest text is read out, and read on demand with Delete.
-struct Quest {
-    std::wstring resref, parent, name, desc;
-    bool completed = false, updated = false;
-    unsigned stamp = 0;  // higher = changed more recently
-};
 std::vector<Quest> g_quests;
 std::unordered_map<std::wstring, std::wstring> g_questSeen;  // resref -> description already known
 bool g_questBaseline = false;
@@ -167,16 +109,25 @@ std::wstring g_walkArea;     // area of the order: a load ends the watch (test 2
                              // "Буфет, 713 м" said 12 minutes later in Ostagar)
 unsigned g_walkerId = 0;
 int g_walkRetries = 0;       // orders repeated after a stop (test 22:22: 235 m walk
-                             // stopped at 111 m)
-constexpr int kWalkRetries = 2;
-constexpr double kNear = 5.0;  // a stop this close counts as arrived (people and
-                               // objects cannot be stood on: 3.2 m, 4.1 m in test 22:23)
-// Enter on a target farther than this (out of a fight): walk there first, then the
-// game's default action on arrival. The default action alone accepted "talk" on Сорис
-// 117 m away (result 1) but the leader never moved (Origins city elf home, test
-// 2026-11-20 16:18); 8 m away (Цирион) it worked.
-constexpr double kUseFar = 10.0;
 unsigned g_useOnArrive = 0;    // object id to act on when the walk arrives
+// Shift+Enter: walk behind this enemy, then attack it (friend's request 2026-11-25:
+// a rogue's big damage is the backstab). The point behind it is followed while
+// it turns or moves.
+unsigned g_behindId = 0;
+// Where the point behind an enemy is now; false when unknown; dead = it died.
+std::unordered_set<unsigned> g_walkDoorsTried;
+int g_walkDoorOpens = 0;
+// Navigation (nav.h, 2026-11-24 after the Circle Tower stall): the way is searched on
+// the game's own path grid with doors and barriers that cannot be opened closed, and
+// walked leg by leg, so the game's planner never sees the door it would head for.
+bool g_navWalk = false;          // this walk follows a searched route
+std::vector<NavPoint> g_legs;
+size_t g_leg = 0;
+int g_walkLearns = 0;            // places learned as blocked during this walk
+// Targets walked to in this area (Ctrl+End skips them).
+std::unordered_set<std::wstring> g_reached;
+// The Fade guide walks to a passage on the way: its arrival is not announced.
+bool g_fadeLeg = false;
 
 bool Pressed(KeyState& ks, int vk) {
     bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -199,8 +150,6 @@ std::vector<std::wstring> SplitW(const std::wstring& s, wchar_t sep) {
 
 double Num(const std::wstring& s) { return s.empty() ? 0.0 : wcstod(s.c_str(), nullptr); }
 
-constexpr int kEnemyCat = 9;
-
 bool InCategory(const Entry& e) {
     // Enemies that an attack could not reach ("Не получается достать") are left out
     // for the rest of the area. Health alone cannot decide it: in the Korcari Wilds
@@ -213,10 +162,7 @@ bool InCategory(const Entry& e) {
     return false;
 }
 
-struct Player { std::wstring id, name; double x = 0, y = 0, orient = 0; bool ok = false; };
-
 // Reads the agent's World() lines into the player and all entries.
-std::vector<std::wstring> SplitW(const std::wstring& s, wchar_t sep);
 
 // A plain word from a designer tag ("bhn000ip_door_main" -> "дверь") for objects
 // that have no name.
@@ -298,7 +244,6 @@ bool HiddenCreature(const RawObject& o, const Player& pl, bool) {
 // - something to loot, or a closed thing to open or unlock that is named or
 //   tagged as a container (chest, crate, barrel, sack...), is loot;
 // - the rest (inner doors, levers, boards, herbs that are used) stay objects.
-std::wstring Lower(std::wstring s);
 
 bool ContainerWord(const Entry& e) {
     std::wstring low = Lower(e.name + L" " + e.tag);
@@ -726,7 +671,7 @@ std::wstring Direction(const Player& p, const Entry& e) {
 std::wstring KindWord(const Entry& e) {
     if (e.kind == L"quest") return e.tag.empty() ? L"цель задания, " : L"цель задания «" + e.tag + L"», ";
     if (e.kind == L"giver") return L"задание, ";
-    if (e.kind == L"mention") return L"по заданию «" + e.tag + L"», ";
+    if (e.kind == L"mention") return e.tag.empty() ? L"особое, " : L"по заданию «" + e.tag + L"», ";
     if (e.kind == L"party") return L"спутник, ";
     if (e.kind == L"exit") return L"выход, ";
     if (e.kind == L"creature" && e.extra.find(L"враг") != std::wstring::npos) return L"враг, ";
@@ -833,7 +778,10 @@ std::wstring FadePartner(const Player& p, const Entry& e) {
     return L"";
 }
 
-void SpeakEntry(const Player& p, const wchar_t* why) {
+// ", 72%" for a live enemy, ", здоровье 72%" for a party member; empty for others
+// or when the catalogue gives no health (defined after ReadCombat).
+
+void SpeakEntry(const Player& p, const wchar_t* why, void* movie) {
     if (g_list.empty()) {
         LogLine(L"scan empty in category " + std::wstring(kCats[g_cat].name));
         Speak(std::wstring(kCats[g_cat].name) + L": ничего не найдено", true);
@@ -847,10 +795,16 @@ void SpeakEntry(const Player& p, const wchar_t* why) {
         std::wstring partner = FadePartner(p, e);
         if (!partner.empty()) fade += L", " + partner;
     }
-    std::wstring say = (e.foe ? L"враг, " : L"") + KindWord(e) + NameWithState(e) +
+    // Reachability from the path grid (nav.h); party members are always near.
+    int reach = e.kind == L"party" ? -1 : NavReachable(p.x, p.y, e.x, e.y, (unsigned)_wtoi(e.id.c_str()));
+    // Health while browsing (player 2026-11-25: on pause the enemies' health was
+    // not spoken; it only came after Enter).
+    std::wstring hp = movie ? HealthWord(movie, e, p) : L"";
+    std::wstring say = (e.foe ? L"враг, " : L"") + KindWord(e) + NameWithState(e) + hp +
                        (fade.empty() ? L"" : L", " + fade) +
                        (e.count > 1 ? L", всего " + std::to_wstring(e.count) + L", ближайший" : L"") +
-                       (e.extra == L"тело" ? L", тело" : L"") + L", " + DistText(Dist(p, e)) +
+                       (e.extra == L"тело" ? L", тело" : L"") + (reach == 0 ? L", не дойти" : L"") + L", " +
+                       DistText(Dist(p, e)) +
                        (dir.empty() ? L"" : L", " + dir) + L", " + std::to_wstring(g_sel + 1) + L" из " +
                        std::to_wstring(g_list.size());
     wchar_t pos[160];
@@ -858,8 +812,6 @@ void SpeakEntry(const Player& p, const wchar_t* why) {
     LogLine(std::wstring(L"scan ") + why + L" " + e.Key() + L" \"" + say + L"\" extra=" + e.extra + pos);
     Speak(say, true);
 }
-
-std::wstring QuestTitle(const Quest& q);
 
 // Quest steps the designers gave no marker (test 2026-11-18 17:08: "talk to the
 // revered mother" about Sten, no marker anywhere, the player did not know where to
@@ -950,6 +902,49 @@ void AddMentions(std::vector<Entry>& all) {
     for (Entry& m : add) all.push_back(m);
 }
 
+// Objects the designers placed for this area's story (player 2026-11-24: "приходится
+// хаотично тыкать на все объекты"): a tag of the area's own module, "cir210ip_...",
+// "cir210cr_owain" (three letters, three digits, ip/cr/..., underscore), unlike the
+// stock ones every area shares (genip_door..., corpse_shambling, abomination_rage).
+// Circle Tower level 2 from the .are: Овэйн, Годвин, the blood mages, the amulet
+// body, Irving's desk, shelf and book, the toppled statue. They join Задания as
+// "особое, <name>"; the walk and Enter act on them as on the original entry.
+bool AreaOwnTag(const std::wstring& tag) {
+    std::wstring t = Lower(tag);
+    if (t.size() < 9 || t[8] != L'_') return false;
+    for (int i = 0; i < 3; ++i)
+        if (t[i] < L'a' || t[i] > L'z') return false;
+    for (int i = 3; i < 6; ++i)
+        if (t[i] < L'0' || t[i] > L'9') return false;
+    if (t.compare(0, 3, L"gen") == 0 || t.compare(0, 2, L"zz") == 0) return false;
+    return true;
+}
+
+void AddSpecials(std::vector<Entry>& all) {
+    std::unordered_set<std::wstring> mentioned;
+    for (const Entry& e : all)
+        if (e.kind == L"mention" || e.kind == L"quest" || e.kind == L"giver") mentioned.insert(e.id);
+    // Redcliffe tags its whole militia (arl100cr_militia_1..4 "Ополченец", objdump
+    // 2026-11-24): a name met twice among them is a crowd, not a story piece.
+    auto candidate = [&](const Entry& e) {
+        bool kindOk = e.kind == L"person" || e.kind == L"object" || e.kind == L"loot";
+        return kindOk && !e.id.empty() && e.extra != L"тело" && AreaOwnTag(e.tag);
+    };
+    std::unordered_map<std::wstring, int> names;
+    for (const Entry& e : all)
+        if (candidate(e)) names[Lower(e.name)]++;
+    std::vector<Entry> add;
+    for (const Entry& e : all) {
+        if (!candidate(e) || mentioned.count(e.id) || names[Lower(e.name)] > 1) continue;
+        Entry m = e;
+        m.origin = e.kind;
+        m.kind = L"mention";
+        m.tag.clear();  // no quest title: KindWord says "особое"
+        add.push_back(m);
+    }
+    for (Entry& m : add) all.push_back(m);
+}
+
 // Fresh positions every press; the order is rebuilt only when the snapshot is
 // old, the player moved, the area or the category changed, so paging is stable.
 bool Refresh(void* movie, DWORD now, Player& p, bool force) {
@@ -973,6 +968,8 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
     Dedupe(all);
     LabelDoors(all);
     AddMentions(all);
+    AddQuestGuide(movie, all);
+    AddSpecials(all);
     g_all = all;
     double total = NowMs() - t0;
     if (total > 30.0) {
@@ -997,6 +994,8 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
         g_unreachable.clear();
         g_dormantSeen.clear();
         g_walking = false;
+        g_reached.clear();
+        NavResetArea();
         g_dumpPending = true;
         g_dumpAt = GetTickCount() + 5000;
     }
@@ -1032,989 +1031,84 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
     return true;
 }
 
-void StartWalk(const Player& p, const Entry& e, DWORD now) {
-    unsigned id = (unsigned)_wtoi(p.id.c_str());
-    bool ok = id != 0 && MoveCreatureTo(id, e.x, e.y, p.x, p.y);
-    LogLine(L"walk " + std::wstring(ok ? L"issued" : L"refused") + L" to " + e.Key() + L" \"" + e.name + L"\" " +
-            DistText(Dist(p, e)));
-    if (!ok) {
-        Speak(L"Не удалось отдать приказ", true);
-        return;
-    }
-    Speak(L"Иду: " + e.name + L", " + DistText(Dist(p, e)), true);
-    g_useOnArrive = 0;  // set again by the caller when Enter walks first
-    g_walking = true;
-    g_target = e;
-    g_lastX = p.x;
-    g_lastY = p.y;
-    g_lastMoveAt = now;
-    g_walkNextCheck = now + 500;
-    g_walkArea = g_area;
-    g_walkerId = id;
-    g_walkRetries = 0;
-}
-
-// The game's own movement keys (KeyBindings.ini RunCharacterForward / Backward /
-// Left / Right, _0 and _1; on this PC W, S, Q, E). Pressing one hands control
-// back at once (player request 2026-11-18): before, the walk watch saw the stop
-// after the player's own steps and repeated the order, pulling him on.
-std::vector<int> MoveKeys() {
-    static std::vector<int> s_keys;
-    static bool s_read = false;
-    if (s_read) return s_keys;
-    s_read = true;
-    wchar_t docs[MAX_PATH] = {};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
-        std::wstring path = std::wstring(docs) + L"\\" DOCS_DIR L"\\Settings\\KeyBindings.ini";
-        static const wchar_t* const kActions[] = {L"RunCharacterForward", L"RunCharacterBackward", L"RunCharacterLeft",
-                                                  L"RunCharacterRight"};
-        for (const wchar_t* a : kActions)
-            for (int n = 0; n < 2; ++n) {
-                wchar_t key[64], val[128] = {};
-                swprintf_s(key, L"%s_%d", a, n);
-                GetPrivateProfileStringW(L"Key Bindings", key, L"", val, 128, path.c_str());
-                std::wstring v = val;
-                if (v.find(L"+") != std::wstring::npos) continue;  // with a modifier: skip
-                size_t b = v.find(L"Keyboard::Button_");
-                if (b == std::wstring::npos) continue;
-                std::wstring k = v.substr(b + 17);
-                int vk = 0;
-                if (k.size() == 1 && ((k[0] >= L'A' && k[0] <= L'Z') || (k[0] >= L'0' && k[0] <= L'9'))) vk = k[0];
-                else if (k == L"Up") vk = VK_UP;
-                else if (k == L"Down") vk = VK_DOWN;
-                else if (k == L"Left") vk = VK_LEFT;
-                else if (k == L"Right") vk = VK_RIGHT;
-                if (vk) s_keys.push_back(vk);
-            }
-    }
-    if (s_keys.empty()) s_keys = {'W', 'S', 'Q', 'E'};  // the game's defaults on this PC
-    std::wstring list;
-    for (int k : s_keys) list += L" " + std::to_wstring(k);
-    LogLine(L"walk cancel keys:" + list);
-    return s_keys;
-}
-
-// A movement key while walking: the walk watch lets go (no repeated orders). The
-// game's own keyboard movement takes over the character (HYPOTHESIS that it also
-// drops the click-to-move path; the log line "walk cancelled" with the positions
-// after it shows whether the leader kept going).
-bool CancelWalkByKeys() {
-    if (!g_walking) return false;
-    for (int vk : MoveKeys())
-        if (GetAsyncKeyState(vk) & 0x8000) {
-            g_walking = false;
-            LogLine(L"walk cancelled by movement key " + std::to_wstring(vk) + L", target " + g_target.Key());
-            Speak(L"Автоходьба выключена", true);
-            return true;
-        }
-    return false;
-}
-
-// While walking: arrival, or a stop short of the target (repeated up to
-// kWalkRetries times before it is announced).
-void WatchWalk(void* movie, DWORD now) {
-    if (!g_walking || (int)(now - g_walkNextCheck) < 0) return;
-    g_walkNextCheck = now + 500;
-    std::wstring area;
-    GfxCall(movie, "DAOAccess.Val", {"Area.Name"}, &area);
-    if (!area.empty() && area != g_walkArea) {
-        g_walking = false;
-        g_useOnArrive = 0;
-        LogLine(L"walk ended by area change to \"" + area + L"\"");
-        return;
-    }
+// Ctrl+End: walk to the next thing worth going to that can be reached now, without
+// paging the lists (player 2026-11-24: the whole game by scanner and autowalk, no
+// manual walking in big tangled areas). Order: quest targets and people or objects
+// that move a quest on; the exit the quest guide points to; other exits; then the
+// nearest part of the area not explored yet. Things already walked to in this area
+// are skipped. Within a group the shortest way wins. Nothing left: what closes the way.
+void WhereNext(void* movie, DWORD now) {
+    if (FadeNext(movie, now)) return;
     Player p;
-    std::vector<Entry> all;
-    if (!ReadWorld(movie, p, all)) return;
-    // Follow a moving target (a companion, a person). A folded group follows its
-    // nearest member, whose own entry carries the same id.
-    for (const Entry& e : all)
-        if ((e.kind == g_target.kind && e.id == g_target.id && !e.id.empty()) || e.Key() == g_target.Key()) {
-            g_target.x = e.x;
-            g_target.y = e.y;
-        }
-    if (!g_target.id.empty() && (g_target.kind == L"person" || g_target.kind == L"extra" || g_target.kind == L"creature")) {
-        RawObject o;
-        if (ReadObject((unsigned)_wtoi(g_target.id.c_str()), o) && o.posOk) {
-            g_target.x = o.x;
-            g_target.y = o.y;
-        }
+    if (!Refresh(movie, now, p, true)) { Speak(L"Сканер недоступен", true); return; }
+    NavMarkVisited(p.x, p.y);
+    struct Cand { const Entry* e; int group; double metres; };
+    std::vector<Cand> cands;
+    bool grid = NavReachable(p.x, p.y, p.x, p.y, 0) >= 0;
+    for (const Entry& e : g_all) {
+        int group = -1;
+        if (e.kind == L"quest" || e.kind == L"giver") group = 0;
+        else if (e.kind == L"mention" && e.origin != L"exit") group = 0;
+        else if (e.kind == L"mention" && e.origin == L"exit") group = 1;
+        else if (e.kind == L"exit") group = 2;
+        if (group < 0 || e.foe || e.extra.find(L"враг") != std::wstring::npos) continue;
+        // Walked to already (an exit is listed both as itself and as a guide mention).
+        if (g_reached.count(e.Key()) || (!e.id.empty() && g_reached.count(L"id:" + e.id))) continue;
+        if (Dist(p, e) <= kNear) continue;  // already here
+        double m = grid ? NavPathMetres(p.x, p.y, e.x, e.y, (unsigned)_wtoi(e.id.c_str())) : Dist(p, e);
+        if (m < 0) continue;  // cannot be reached now
+        cands.push_back({&e, group, m});
     }
-    double d = Dist(p, g_target);
-    if (std::hypot(p.x - g_lastX, p.y - g_lastY) > 0.3) {
-        g_lastX = p.x;
-        g_lastY = p.y;
-        g_lastMoveAt = now;
-    }
-    // Arrived after Enter on a far target: the default action now (talk, open...).
-    auto useNow = [&]() {
-        unsigned id = g_useOnArrive;
-        g_useOnArrive = 0;
-        if (!id) return false;
-        int action = InteractWith(id, false);
-        LogLine(L"use on arrival " + g_target.Key() + L" \"" + g_target.name + L"\" -> action " + std::to_wstring(action));
-        if (action <= 0) return false;
-        Speak(L"Действие: " + g_target.name, true);
-        return true;
-    };
-    if (d <= kArrive) {
-        g_walking = false;
-        LogLine(L"walk arrived " + g_target.Key() + L" " + std::to_wstring(d));
-        if (!useNow()) Speak(L"Пришли: " + g_target.name, true);
-    } else if ((int)(now - g_lastMoveAt) >= (int)kStuckMs) {
-        std::wstring dir = Direction(p, g_target);
-        if (d <= kNear) {
-            g_walking = false;
-            LogLine(L"walk arrived near " + g_target.Key() + L" " + std::to_wstring(d));
-            if (!useNow())
-                Speak(L"Пришли: " + g_target.name + L", " + DistText(d) + (dir.empty() ? L"" : L", " + dir), true);
-        } else if (g_walkRetries < kWalkRetries && g_walkerId &&
-                   MoveCreatureTo(g_walkerId, g_target.x, g_target.y, p.x, p.y)) {
-            ++g_walkRetries;
-            g_lastMoveAt = now;
-            LogLine(L"walk stopped at " + std::to_wstring(d) + L" m, order repeated (" +
-                    std::to_wstring(g_walkRetries) + L")");
-        } else {
-            g_walking = false;
-            g_useOnArrive = 0;
-            LogLine(L"walk stopped short of " + g_target.Key() + L" " + std::to_wstring(d));
-            Speak(L"Остановился. " + g_target.name + L", " + DistText(d) + (dir.empty() ? L"" : L", " + dir), true);
-        }
-    }
-}
-
-// ---------------------------------------------------------------- quests
-
-bool ReadQuests(void* movie, std::vector<Quest>& out, std::wstring& active) {
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.Quests", {}, &txt) || txt.empty()) return false;
-    for (const std::wstring& line : SplitW(txt, L'\n')) {
-        auto f = SplitW(line, L'\t');
-        if (f.size() >= 2 && f[0] == L"active") { active = f[1]; continue; }
-        if (f.size() < 6 || f[0].empty()) continue;
-        Quest q;
-        q.resref = f[0]; q.parent = f[1]; q.name = f[2];
-        q.completed = f[3] == L"1" || f[3] == L"true";
-        q.updated = f[4] == L"1" || f[4] == L"true";
-        q.desc = f[5];
-        out.push_back(q);
-    }
-    return true;
-}
-
-std::wstring QuestTitle(const Quest& q) {
-    for (const Quest& p : g_quests)
-        if (!q.parent.empty() && p.resref == q.parent && !p.name.empty() && p.name != q.name)
-            return p.name + L" — " + q.name;
-    return q.name;
-}
-
-std::wstring QuestText(const Quest& q) {
-    std::wstring t = L"Задание «" + QuestTitle(q) + L"»";
-    if (!q.desc.empty()) t += L": " + q.desc;
-    std::wstring out;
-    for (wchar_t c : t)
-        if (!(c == L' ' && !out.empty() && out.back() == L' ')) out += c;
-    // "Заголовок.. Текст" (a heading that already ended with a dot) -> one dot;
-    // an ellipsis "..." stays.
-    for (size_t i = 0; i + 1 < out.size(); ++i)
-        if (out[i] == L'.' && out[i + 1] == L'.' && (i + 2 >= out.size() || out[i + 2] != L'.') &&
-            (i == 0 || out[i - 1] != L'.'))
-            out.erase(i, 1);
-    return out;
-}
-
-// What ties a quest to where the player is: quest names with a marker on this
-// map (PlotDestinations tooltips), and the area's module prefix, the first three
-// letters of its map note tags ("bhn000mn_your_room" -> "bhn"; quest resrefs
-// share it: "bhn100pt_mother"). HYPOTHESIS from the resource naming seen in tests.
-struct QuestContext { std::vector<std::wstring> marked; std::wstring prefix; };
-
-QuestContext ReadQuestContext(void* movie) {
-    QuestContext c;
-    Player pl;
-    std::vector<Entry> all;
-    ReadWorld(movie, pl, all);
-    std::unordered_map<std::wstring, int> prefixes;
-    for (const Entry& e : all) {
-        if (e.kind == L"quest" && !e.tag.empty()) c.marked.push_back(e.tag);
-        if (e.kind == L"note" || (e.kind == L"exit" && e.extra.find(L"ico_mm_exit") != std::wstring::npos)) {
-            auto f = SplitW(e.extra, L'|');
-            if (f.size() > 1 && f[1].size() > 3) prefixes[f[1].substr(0, 3)]++;
-        }
-    }
-    int best = 0;
-    for (auto& kv : prefixes)
-        if (kv.second > best) { best = kv.second; c.prefix = kv.first; }
-    for (auto& ch : c.prefix) ch = (wchar_t)towlower(ch);
-    return c;
-}
-
-int Relevance(const Quest& q, const QuestContext& c) {
-    int r = 0;
-    std::wstring title = QuestTitle(q);
-    for (const std::wstring& m : c.marked)
-        if (m == q.name || title.find(m) != std::wstring::npos) r += 2;
-    std::wstring rr = q.resref;
-    for (auto& ch : rr) ch = (wchar_t)towlower(ch);
-    if (!c.prefix.empty() && rr.compare(0, c.prefix.size(), c.prefix) == 0) r += 1;
-    return r;
-}
-
-// Open quests: tied to this place first (marker here, same module), then the
-// most recently changed (the journal's "updated" mark and the tracked quest count
-// as changes seen before the first poll). Test 17:45: the tracked quest was the
-// Shale DLC offer "Сулкеров перевал" while the player was in Castle Cousland.
-std::vector<const Quest*> OpenQuests(const QuestContext& c) {
-    std::vector<const Quest*> v;
-    for (const Quest& q : g_quests)
-        if (!q.completed && !q.name.empty()) v.push_back(&q);
-    std::stable_sort(v.begin(), v.end(), [&](const Quest* a, const Quest* b) {
-        int ra = Relevance(*a, c), rb = Relevance(*b, c);
-        if (ra != rb) return ra > rb;
-        return a->stamp > b->stamp;
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) {
+        return a.group != b.group ? a.group < b.group : a.metres < b.metres;
     });
-    return v;
-}
-
-// Every 2 s while exploring: a new or changed quest text is read out (queued, so
-// it follows the game's "Задание обновлено"). The first read after loading or an
-// area change is silent.
-void PollQuests(void* movie, DWORD now, bool force) {
-    if (!force && (int)(now - g_questPollAt) < 2000 && g_questBaseline) return;
-    g_questPollAt = now;
-    static std::wstring s_area;
-    std::wstring area;
-    GfxCall(movie, "DAOAccess.Val", {"Area.Name"}, &area);
-    if (area != s_area) {  // a load or an area change: take a new silent baseline
-        s_area = area;
-        g_questBaseline = false;
-        g_questSeen.clear();
-    }
-    std::vector<Quest> fresh;
-    std::wstring active;
-    if (!ReadQuests(movie, fresh, active)) return;
-    std::vector<const Quest*> changed;
-    for (Quest& q : fresh) {
-        unsigned old = 0;
-        for (const Quest& o : g_quests)
-            if (o.resref == q.resref) old = o.stamp;
-        q.stamp = old;
-        if (!g_questBaseline && old == 0) q.stamp = q.updated ? 2 : (q.resref == active ? 1 : 0);
-        auto it = g_questSeen.find(q.resref);
-        bool isNew = it == g_questSeen.end();
-        if (!isNew && it->second == q.desc) continue;
-        g_questSeen[q.resref] = q.desc;
-        if (!g_questBaseline) continue;
-        q.stamp = g_questStampNext++;
-        if (!q.completed) changed.push_back(&q);
-    }
-    g_quests.swap(fresh);
-    if (!g_questBaseline) {
-        g_questBaseline = true;
-        std::vector<std::wstring> lines{L"quests baseline: " + std::to_wstring(g_quests.size()) + L" plots, active " + active};
-        for (const Quest& q : g_quests)
-            lines.push_back(L"  " + q.resref + L" parent=" + q.parent + L" done=" + (q.completed ? L"1" : L"0") +
-                            L" upd=" + (q.updated ? L"1" : L"0") + L" \"" + q.name + L"\"");
-        LogLines(lines);
+    std::wstring log = L"where next:";
+    for (size_t i = 0; i < cands.size() && i < 8; ++i)
+        log += L" " + std::to_wstring(cands[i].group) + L":" + cands[i].e->Key() + L"(" +
+               std::to_wstring((int)cands[i].metres) + L")";
+    if (!cands.empty()) {
+        LogLine(log);
+        Entry t = *cands[0].e;
+        static const wchar_t* const kWhy[] = {L"задание", L"дальше по заданию", L"выход"};
+        StartWalk(p, t, now, std::wstring(L"Дальше, ") + kWhy[cands[0].group] + L". ");
         return;
     }
-    for (const Quest* c : changed) {
-        // pointers into the old vector are gone after the swap: find by resref
-        for (const Quest& q : g_quests)
-            if (q.resref == c->resref) {
-                LogLine(L"quest changed " + q.resref + L" \"" + QuestText(q) + L"\"");
-                Speak(QuestText(q), false);
-            }
-    }
-}
-
-// Delete: the most recent open quest; pressed again within 15 s, the next one.
-void SpeakQuestHint(void* movie, DWORD now, const wchar_t* prefix) {
-    PollQuests(movie, now, true);
-    QuestContext ctx = ReadQuestContext(movie);
-    auto open = OpenQuests(ctx);
-    if (open.empty()) {
-        LogLine(L"quest hint: no open quests");
-        Speak(std::wstring(prefix) + L"Открытых заданий нет", true);
+    NavPoint fr;
+    double fm = 0;
+    if (NavFrontier(p.x, p.y, 8.0, fr, &fm)) {
+        LogLine(log + L" none; frontier " + std::to_wstring(fr.x) + L" " + std::to_wstring(fr.y) + L" " +
+                std::to_wstring((int)fm) + L" m");
+        Entry t;
+        t.kind = L"note";
+        t.name = L"неизведанное место";
+        t.x = fr.x;
+        t.y = fr.y;
+        StartWalk(p, t, now, L"Дальше, разведка. ");
         return;
     }
-    bool again = g_questKeyAt != 0 && (int)(now - g_questKeyAt) < 15000 && *prefix == 0;
-    g_questCycle = again ? (g_questCycle + 1) % open.size() : 0;
-    g_questKeyAt = *prefix == 0 ? now : 0;
-    const Quest& q = *open[g_questCycle];
-    std::wstring say = std::wstring(prefix) + QuestText(q);
-    if (open.size() > 1) {
-        wchar_t last = say.empty() ? L' ' : say.back();
-        say += (last == L'.' || last == L'!' || last == L'?') ? L" " : L". ";
-        say += std::to_wstring(g_questCycle + 1) + L" из " + std::to_wstring(open.size());
-    }
-    std::wstring order;
-    for (const Quest* o : open) order += L" " + o->resref + L"=" + std::to_wstring(Relevance(*o, ctx));
-    LogLine(L"quest hint prefix " + ctx.prefix + L", order" + order);
-    LogLine(L"quest hint " + q.resref + L" \"" + say + L"\"");
-    Speak(say, true);
-}
-
-// ---------------------------------------------------------------- combat
-// Test 17:47: the player pressed Enter about 30 times on one soldier hearing only
-// "Атакую" each time. Now the fight is narrated: its start (nearest enemy chosen,
-// so Enter attacks it), the target's health in quarters, its death and the next
-// nearest enemy, the leader's own health falling, and the end of the fight.
-// Health = Attributes.7 Current/Total (portraits.gfx, inventory.gfx); combat =
-// GameModeController.CurrentGameMode 1 (GUISystem.GM_COMBAT).
-
-struct CombatState {
-    bool in = false;
-    int prevCat = 0;
-    unsigned target = 0;
-    std::wstring targetName;
-    int targetBucket = -1, hpBucket = -1;
-    DWORD pollAt = 0;
-    // Our attack order (Enter) and the target's health since: no change for
-    // kNoHarmMs means the target cannot be reached.
-    DWORD attackAt = 0, hpChangeAt = 0;
-    double lastThp = -1;
-    // "Бой!" with no enemy yet (they turn hostile or wake a moment later): look
-    // again a few times and say them when they show.
-    int foeRetry = 0;
-    DWORD foeRetryAt = 0;
-} g_cb;
-constexpr DWORD kNoHarmMs = 12000, kNoHarmBlindMs = 45000;
-
-struct CombatRead {
-    bool ok = false;
-    int mode = 0;
-    double hp = 0, hpMax = 0, thp = 0, thpMax = 0;
-    unsigned ctarget = 0;
-    bool paused = false;  // Client.Paused (agent v39)
-};
-
-CombatRead ReadCombat(void* movie, unsigned id) {
-    CombatRead r;
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.Combat", {(double)id}, &txt)) return r;
-    auto f = SplitW(txt, L'\t');
-    if (f.size() < 6) return r;
-    r.ok = true;
-    r.mode = _wtoi(f[0].c_str());
-    r.hp = Num(f[1]);
-    r.hpMax = Num(f[2]);
-    r.ctarget = (unsigned)_wtoi(f[3].c_str());
-    r.thp = Num(f[4]);
-    r.thpMax = Num(f[5]);
-    r.paused = f.size() > 6 && (f[6] == L"1" || f[6] == L"true");
-    return r;
-}
-
-int Pct(double cur, double max) { return max > 0 ? (int)std::lround(cur * 100.0 / max) : -1; }
-// 4 = above 75 %, 3, 2, 1, 0 = none left; -1 = unknown.
-int Bucket(double cur, double max) {
-    int p = Pct(cur, max);
-    if (p < 0) return -1;
-    return p <= 0 ? 0 : (int)std::ceil(p / 25.0);
-}
-
-std::wstring NameOf(unsigned id) {
-    auto it = g_objNames.find(id);
-    if (it == g_objNames.end()) return L"цель";
-    std::wstring n = it->second;
-    size_t bar = n.find(L'|');
-    if (bar != std::wstring::npos) n.resize(bar);
-    return n.empty() ? L"цель" : n;
-}
-
-bool IsCreature(unsigned id) {
-    RawObject o;
-    return id != 0 && ReadObject(id, o) && o.cls == "CCCreature";
-}
-
-// The enemy list within range, nearest first; selects the nearest.
-bool NearestEnemies(void* movie, DWORD now, Player& p) {
-    g_cat = kEnemyCat;
-    g_selKey.clear();
-    if (!Refresh(movie, now, p, true)) return false;
-    while (!g_list.empty() && Dist(p, g_list.back()) > kEnemyRange) g_list.pop_back();
-    g_sel = 0;
-    if (!g_list.empty()) g_selKey = g_list[0].Key();
-    return true;
-}
-
-std::wstring EnemyBrief(const Player& p, const Entry& e) {
-    std::wstring dir = Direction(p, e);
-    return e.name + L", " + DistText(Dist(p, e)) + (dir.empty() ? L"" : L", " + dir);
-}
-
-void SetTarget(unsigned id, const std::wstring& name) {
-    g_cb.target = id;
-    g_cb.targetName = name.empty() ? NameOf(id) : name;
-    g_cb.targetBucket = -1;
-    g_cb.lastThp = -1;
-    g_cb.hpChangeAt = GetTickCount();
-}
-
-std::wstring SelectedName();  // the controlled character's name (party section)
-
-void CombatTick(void* movie, DWORD now) {
-    if ((int)(now - g_cb.pollAt) < 400) return;
-    DWORD dt = now - g_cb.pollAt;
-    g_cb.pollAt = now;
-    CombatRead r = ReadCombat(movie, g_cb.target);
-    if (!r.ok) return;
-    bool in = r.mode == 1;
-    if (in && !g_cb.in) {
-        g_cb.in = true;
-        g_inFight = true;
-        AgeCreatureNames();
-        g_cb.prevCat = g_cat;
-        g_cb.target = 0;
-        g_cb.attackAt = 0;
-        g_cb.foeRetry = 0;
-        g_cb.hpBucket = Bucket(r.hp, r.hpMax);
-        g_walking = false;
-        Player p;
-        std::wstring say = L"Бой!";
-        if (NearestEnemies(movie, now, p) && !g_list.empty()) {
-            say += L" Врагов рядом: " + std::to_wstring(g_list.size()) + L". Ближайший: " + EnemyBrief(p, g_list[0]);
-        } else {
-            g_cb.foeRetry = 5;
-            g_cb.foeRetryAt = now + 700;
-        }
-        LogLine(L"combat start: " + say);
-        Speak(say, true);
+    LogLine(log + L" none; no frontier");
+    if (!grid) {
+        Speak(L"Дальше: новых целей поблизости нет", true);
         return;
     }
-    // Enemies that showed after "Бой!" (only while the player is still in Враги).
-    if (in && g_cb.foeRetry > 0 && (int)(now - g_cb.foeRetryAt) >= 0) {
-        g_cb.foeRetryAt = now + 700;
-        if (g_cat != kEnemyCat) {
-            g_cb.foeRetry = 0;
-        } else {
-            --g_cb.foeRetry;
-            Player p;
-            if (NearestEnemies(movie, now, p) && !g_list.empty()) {
-                g_cb.foeRetry = 0;
-                std::wstring say = L"Враги: " + std::to_wstring(g_list.size()) + L". Ближайший: " + EnemyBrief(p, g_list[0]);
-                LogLine(L"combat enemies late: " + say);
-                Speak(say, true);
-                return;
-            }
-        }
+    std::wstring why = BlockerText(p);
+    // Live enemies that can be reached: often the barrier falls when they do.
+    const Entry* foe = nullptr;
+    double fd = 1e9;
+    for (const Entry& e : g_all) {
+        if (!(e.foe || e.extra.find(L"враг") != std::wstring::npos)) continue;
+        double m = NavPathMetres(p.x, p.y, e.x, e.y, (unsigned)_wtoi(e.id.c_str()));
+        if (m >= 0 && m < fd) { fd = m; foe = &e; }
     }
-    // Paused (the player gives orders in the pause, test 2026-11-22 02:28:07): the
-    // "no harm" clocks stand still, or every target looked unreachable after 12 s.
-    // A long gap between polls is a menu or a conversation: the same.
-    if (in && (r.paused || dt > 2000)) {
-        if (g_cb.attackAt) g_cb.attackAt += dt;
-        g_cb.hpChangeAt += dt;
-    }
-    if (!in && g_cb.in) {
-        g_cb.in = false;
-        g_inFight = false;
-        g_cb.foeRetry = 0;
-        g_cat = g_cb.prevCat;
-        g_selKey.clear();
-        g_cb.target = 0;
-        g_cb.attackAt = 0;
-        std::wstring say = L"Бой окончен";
-        int hp = Pct(r.hp, r.hpMax);
-        if (hp >= 0) say += L". Здоровье " + std::to_wstring(hp) + L"%";
-        LogLine(L"combat end: " + say);
-        Speak(say, true);
-        return;
-    }
-    if (!in) return;
-    // The game's own target for the leader, when it reports one.
-    if (r.ctarget != 0 && r.ctarget != g_cb.target && IsCreature(r.ctarget)) {
-        SetTarget(r.ctarget, L"");
-        LogLine(L"combat target from game " + std::to_wstring(r.ctarget) + L" " + g_cb.targetName);
-        return;
-    }
-    int hb = Bucket(r.hp, r.hpMax);
-    if (hb >= 0) {
-        if (g_cb.hpBucket >= 0 && hb < g_cb.hpBucket) {
-            std::wstring say;
-            if (hb == 0) {
-                // Test 20:58: "Моё здоровье 0%, опасно!" when the hero fell; the game
-                // then hands control to a companion (spoken by the party watch).
-                std::wstring who = SelectedName();
-                say = (who.empty() ? std::wstring(L"Вы") : who) + L" без сознания";
-            } else {
-                say = L"Моё здоровье " + std::to_wstring(Pct(r.hp, r.hpMax)) + L"%";
-                if (hb <= 1) say += L", опасно!";
-            }
-            LogLine(L"combat " + say);
-            Speak(say, hb <= 1);
-        }
-        g_cb.hpBucket = hb;
-    }
-    if (!g_cb.target) return;
-    // An attack that harms nothing (test 20:58: 53 attacks on a soldier whose health
-    // never showed): say so and offer the next enemy.
-    if (r.thp != g_cb.lastThp) {
-        g_cb.lastThp = r.thp;
-        g_cb.hpChangeAt = now;
-    }
-    // With readable health: no change for kNoHarmMs. Without it (many darkspawn,
-    // test 23:32) damage cannot be seen, so only a target still standing after
-    // kNoHarmBlindMs of our attacks counts.
-    bool readable = r.thpMax > 0;
-    bool noHarm = g_cb.attackAt &&
-                  (readable ? (int)(now - g_cb.attackAt) >= (int)kNoHarmMs && (int)(now - g_cb.hpChangeAt) >= (int)kNoHarmMs
-                            : (int)(now - g_cb.attackAt) >= (int)kNoHarmBlindMs);
-    if (noHarm) {
-        g_cb.attackAt = 0;
-        std::wstring say = L"Не получается достать: " + g_cb.targetName + L".";
-        unsigned stuck = g_cb.target;
-        g_unreachable.insert(stuck);
-        Player p;
-        if (NearestEnemies(movie, now, p)) {
-            for (size_t i = 0; i < g_list.size(); ++i)
-                if ((unsigned)_wtoi(g_list[i].id.c_str()) != stuck) {
-                    g_sel = i;
-                    g_selKey = g_list[i].Key();
-                    say += L" Следующий: " + EnemyBrief(p, g_list[i]);
-                    break;
-                }
-        }
-        LogLine(L"combat no harm to " + std::to_wstring(stuck) + L": " + say);
-        Speak(say, true);
-        return;
-    }
-    RawObject o;
-    bool gone = !ReadObject(g_cb.target, o) || o.dead;
-    if (gone) {
-        std::wstring say = L"Убит: " + g_cb.targetName + L".";
-        g_cb.target = 0;
-        g_cb.attackAt = 0;
-        Player p;
-        if (NearestEnemies(movie, now, p) && !g_list.empty())
-            say += L" Следующий: " + EnemyBrief(p, g_list[0]);
-        else
-            say += L" Врагов рядом нет";
-        LogLine(L"combat kill: " + say);
-        Speak(say, true);
-        return;
-    }
-    int tb = Bucket(r.thp, r.thpMax);
-    if (tb > 0) {
-        if (g_cb.targetBucket >= 0 && tb < g_cb.targetBucket) {
-            std::wstring say = g_cb.targetName + L": " + std::to_wstring(Pct(r.thp, r.thpMax)) + L"%";
-            LogLine(L"combat target " + say);
-            Speak(say, false);
-        }
-        g_cb.targetBucket = tb;
-    }
+    std::wstring s = L"Здесь всё изведано. " + (why.empty() ? std::wstring(L"Новых путей не найдено.") : why);
+    if (foe) s += L" Рядом враг: " + foe->name + L", " + DistText(Dist(p, *foe)) + L". Возможно, проход откроется после боя.";
+    Speak(s, true);
 }
 
-// Home during a fight: own health, the target, how many enemies are close.
-void SpeakCombatStatus(void* movie, DWORD now) {
-    CombatRead r = ReadCombat(movie, g_cb.target);
-    std::wstring say;
-    int hp = Pct(r.hp, r.hpMax);
-    if (hp >= 0) say = L"Моё здоровье " + std::to_wstring(hp) + L"%. ";
-    Player p;
-    std::vector<Entry> all;
-    ReadWorld(movie, p, all);
-    if (g_cb.target) {
-        say += L"Цель: " + g_cb.targetName;
-        int tp = Pct(r.thp, r.thpMax);
-        if (tp >= 0) say += L", " + std::to_wstring(tp) + L"%";
-        RawObject o;
-        if (ReadObject(g_cb.target, o)) {
-            Entry e;
-            e.x = o.x;
-            e.y = o.y;
-            std::wstring dir = Direction(p, e);
-            say += L", " + DistText(Dist(p, e)) + (dir.empty() ? L"" : L", " + dir);
-        }
-        say += L". ";
-    } else {
-        say += L"Цели нет. ";
-    }
-    size_t n = 0;
-    if (g_cat == kEnemyCat)
-        for (const Entry& e : g_list)
-            if (Dist(p, e) <= kEnemyRange) ++n;
-    say += L"Врагов рядом: " + std::to_wstring(n);
-    LogLine(L"combat status: " + say);
-    Speak(say, true);
-}
+}  // namespace scan
 
-// ---------------------------------------------------------------- quickbar
-// The game's own keys 1..0 use quickbar slots 0..9 (proven with Ctrl+0 -> slot
-// index 9, test 03:54). Polled every 500 ms in the world: an ability whose
-// cooldown ends is announced ("Готово: ..."), a sustained one switching on or
-// off, and one waiting for a target. Backspace lists the slots.
+using namespace scan;
 
-struct Slot {
-    std::wstring value, name, stack;
-    double cd = 0;
-    bool on = false, pending = false, error = false, warning = false;
-};
-Slot g_slots[10];
-std::wstring g_castValue;  // ability the mod last cast on Enter, and when
-ULONGLONG g_castAt = 0;
-bool g_slotsRead = false;
-DWORD g_slotsPollAt = 0;
-KeyState g_slotKeys[10], g_listKey;
-
-std::wstring SlotKeyName(int i) { return std::to_wstring(i == 9 ? 0 : i + 1); }
-
-void ReadSlotNames(void* movie) {
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.QuickNames", {}, &txt)) return;
-    auto lines = SplitW(txt, L'\n');
-    for (int i = 0; i < 10 && i < (int)lines.size(); ++i) {
-        auto f = SplitW(lines[i], L'\t');
-        if (f.size() < 5) continue;
-        g_slots[i].name = f[0];
-        g_slots[i].stack = f[1];
-        g_slots[i].error = f[2] == L"1" || f[2] == L"true";
-        g_slots[i].warning = f[3] == L"1" || f[3] == L"true";
-    }
-}
-
-bool SlotEmpty(const Slot& s) { return s.value.empty() || s.value == L"0"; }
-
-std::wstring SlotState(const Slot& s) {
-    std::wstring t;
-    int n = _wtoi(s.stack.c_str());
-    if (n > 0) t += L", " + std::to_wstring(n) + L" шт.";
-    if (s.on) t += L", включено";
-    if (s.cd > 0.001) t += L", перезарядка " + std::to_wstring((int)std::lround(s.cd * 100)) + L"%";
-    else if (s.error) t += L", недоступно";
-    else if (s.warning) t += L", не выполнены условия";
-    else t += L", готово";
-    return t;
-}
-
-void QuickbarTick(void* movie, DWORD now) {
-    if ((int)(now - g_slotsPollAt) < 500) return;
-    g_slotsPollAt = now;
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.QuickState", {}, &txt) || txt.empty()) return;
-    auto lines = SplitW(txt, L'\n');
-    Slot old[10];
-    for (int i = 0; i < 10; ++i) old[i] = g_slots[i];
-    bool namesStale = !g_slotsRead;
-    for (int i = 0; i < 10 && i < (int)lines.size(); ++i) {
-        auto f = SplitW(lines[i], L'\t');
-        if (f.size() < 4) continue;
-        Slot& s = g_slots[i];
-        if (s.value != f[0]) namesStale = true;
-        s.value = f[0];
-        s.cd = Num(f[1]);
-        s.on = f[2] == L"1";
-        s.pending = f[3] == L"1" || f[3] == L"true";
-    }
-    // The game's own targeting state (Origins): Shock never showed PendingActivation
-    // (test 2026-11-22 02:24-02:28), but its id sits there while the game waits.
-    unsigned pa = PendingAbility();
-    if (pa)
-        for (int i = 0; i < 10; ++i)
-            if (g_slots[i].value == std::to_wstring(pa)) g_slots[i].pending = true;
-    // Just cast by the mod (CastPendingOn): the game still shows it waiting for a
-    // moment, which said "выберите цель" again (test 2026-11-22 17:30:45).
-    if (!g_castValue.empty() && GetTickCount64() - g_castAt < 1500)
-        for (int i = 0; i < 10; ++i)
-            if (g_slots[i].value == g_castValue) g_slots[i].pending = false;
-    if (namesStale) ReadSlotNames(movie);
-    if (!g_slotsRead) {  // first read: silent
-        g_slotsRead = true;
-        std::vector<std::wstring> log{L"quickbar first read"};
-        for (int i = 0; i < 10; ++i)
-            log.push_back(L"  " + SlotKeyName(i) + L" value=" + g_slots[i].value + L" \"" + g_slots[i].name + L"\"" +
-                          SlotState(g_slots[i]));
-        LogLines(log);
-        return;
-    }
-    for (int i = 0; i < 10; ++i) {
-        const Slot& s = g_slots[i];
-        const Slot& o = old[i];
-        if (SlotEmpty(s) || s.value != o.value) continue;
-        std::wstring say;
-        if (o.cd > 0.001 && s.cd <= 0.001) say = L"Готово: " + s.name;
-        else if (s.on != o.on) say = (s.on ? L"Включено: " : L"Выключено: ") + s.name;
-        else if (s.pending && !o.pending) say = s.name + L": выберите цель, Enter на враге";
-        if (say.empty()) continue;
-        LogLine(L"quickbar " + SlotKeyName(i) + L" \"" + say + L"\"");
-        Speak(say, false);
-    }
-}
-
-// The game's key 1..0 was pressed: say what it does (or why nothing happens).
-void SlotKeyPressed(void* movie, int i) {
-    ReadSlotNames(movie);
-    const Slot& s = g_slots[i];
-    std::wstring say;
-    if (SlotEmpty(s)) say = L"Ячейка " + SlotKeyName(i) + L" пуста";
-    else if (s.cd > 0.001) say = s.name + L": перезарядка, " + std::to_wstring((int)std::lround(s.cd * 100)) + L"%";
-    else if (s.error) say = s.name + L": недоступно";
-    else say = s.name;
-    LogLine(L"quickbar key " + SlotKeyName(i) + L" \"" + say + L"\"");
-    Speak(say, true);
-}
-
-// Backspace: every filled slot with its key and state.
-void SpeakQuickbar(void* movie) {
-    ReadSlotNames(movie);
-    std::wstring say;
-    int n = 0;
-    for (int i = 0; i < 10; ++i) {
-        const Slot& s = g_slots[i];
-        if (SlotEmpty(s)) continue;
-        say += SlotKeyName(i) + L": " + (s.name.empty() ? L"без имени" : s.name) + SlotState(s) + L". ";
-        ++n;
-    }
-    if (n == 0) say = L"Панель быстрого доступа пуста";
-    LogLine(L"quickbar list \"" + say + L"\"");
-    Speak(say, true);
-}
-
-// ---------------------------------------------------------------- party
-// F1..F4 select a party member (Shift adds to the selection; KeyBindings.ini
-// SelectPartyMemberN / ...Inclusive). The game shows it only on the portraits,
-// so the change is spoken: "Тэйрна Элеанора, здоровье 100%", or the selected
-// group. In a fight a companion's health is spoken when it falls below half.
-
-struct Member {
-    std::wstring id, name;
-    bool sel = false;
-    double hp = 0, hpMax = 0;
-    int bucket = -1;
-    std::wstring injuries;  // names joined by "; " (agent A.Injuries), empty = none
-};
-std::vector<Member> g_party;
-std::wstring g_selId, g_leaderId;
-int g_selCount = -1;
-bool g_partyRead = false, g_partyForce = false;
-DWORD g_partyPollAt = 0, g_partyForceAt = 0;
-KeyState g_fKeys[4], g_partyKey;
-// Party.HoldPositions (the game's H, ToggleHoldParty in KeyBindings.ini): the
-// companions stay where they are instead of following. Test 23:44: Джори stood
-// 121 m away for 15 s while the player stood still. HYPOTHESIS: 1 = holding (the
-// F10 dump of 02:19 read 0 while the party followed).
-std::wstring g_holdRaw, g_hold;  // last raw value read / last value acted on
-KeyState g_gatherKey;
-
-std::wstring SelectedName() {
-    for (const Member& m : g_party)
-        if (m.id == g_selId) return m.name;
-    return L"";
-}
-
-std::wstring MemberHp(const Member& m) {
-    int p = Pct(m.hp, m.hpMax);
-    return p < 0 ? L"" : L", здоровье " + std::to_wstring(p) + L"%";
-}
-
-bool ReadParty(void* movie, std::wstring& selId, std::wstring& selName, int& count, std::wstring& leader,
-               std::vector<Member>& out) {
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.Party", {}, &txt) || txt.empty()) return false;
-    auto lines = SplitW(txt, L'\n');
-    auto h = SplitW(lines[0], L'\t');
-    if (h.size() < 4) return false;
-    g_holdRaw = h.size() > 4 ? h[4] : L"";
-    selId = h[0];
-    selName = h[1];
-    count = _wtoi(h[2].c_str());
-    leader = h[3];
-    for (size_t i = 1; i < lines.size(); ++i) {
-        auto f = SplitW(lines[i], L'\t');
-        if (f.size() < 5 || f[0].empty() || f[0] == L"0") continue;
-        Member m;
-        m.id = f[0];
-        m.name = f[1];
-        m.sel = f[2] == L"1" || f[2] == L"true";
-        m.hp = Num(f[3]);
-        m.hpMax = Num(f[4]);
-        m.bucket = Bucket(m.hp, m.hpMax);
-        if (f.size() > 5) m.injuries = f[5];
-        out.push_back(m);
-    }
-    return true;
-}
-
-void PartyTick(void* movie, DWORD now) {
-    if (g_partyForce) {
-        if ((int)(now - g_partyForceAt) < 250) return;  // let the game apply the key first
-    } else if ((int)(now - g_partyPollAt) < 400) {
-        return;
-    }
-    g_partyPollAt = now;
-    std::wstring selId, selName, leader;
-    int count = 0;
-    std::vector<Member> fresh;
-    if (!ReadParty(movie, selId, selName, count, leader, fresh)) return;
-    // Companions' health in a fight: below half, at each quarter lost.
-    for (const Member& m : fresh) {
-        for (const Member& o : g_party) {
-            if (o.id != m.id || !g_cb.in || m.id == selId || o.bucket < 0 || m.bucket < 0) continue;
-            if (m.bucket < o.bucket && m.bucket <= 2) {
-                std::wstring say = m.bucket == 0 ? m.name + L" без сознания" : m.name + MemberHp(m);
-                LogLine(L"party health \"" + say + L"\"");
-                Speak(say, false);
-            }
-        }
-    }
-    // Injuries (player request 2026-11-18): a new one is said when it comes, the
-    // healing when the last one goes; after a load, the injured are listed once.
-    {
-        std::wstring news;
-        for (const Member& m : fresh) {
-            const Member* old = nullptr;
-            for (const Member& o : g_party)
-                if (o.id == m.id) old = &o;
-            if (!g_partyRead || !old) {
-                if (!g_partyRead && !m.injuries.empty()) news += m.name + L": " + m.injuries + L". ";
-                continue;
-            }
-            if (m.injuries == old->injuries) continue;
-            if (m.injuries.empty()) { news += m.name + L": травмы вылечены. "; continue; }
-            std::wstring added;
-            for (const std::wstring& t : SplitW(m.injuries, L';')) {
-                std::wstring n = (!t.empty() && t[0] == L' ') ? t.substr(1) : t;
-                if (old->injuries.find(n) == std::wstring::npos) added += (added.empty() ? L"" : L", ") + n;
-            }
-            if (!added.empty()) news += m.name + L" получает травму: " + added + L". ";
-            else news += m.name + L": одна из травм вылечена, остались: " + m.injuries + L". ";
-        }
-        if (!news.empty()) {
-            if (!g_partyRead) news = L"Травмы. " + news;
-            LogLine(L"party injuries \"" + news + L"\"");
-            Speak(news, false);
-        }
-    }
-    bool changed = g_partyRead && (selId != g_selId || count != g_selCount);
-    if (g_partyRead && (changed || g_partyForce)) {
-        std::vector<std::wstring> names;
-        std::wstring say;
-        for (const Member& m : fresh)
-            if (m.sel) names.push_back(m.name);
-        if (names.size() > 1) {
-            if (names.size() == fresh.size()) say = L"Выбран весь отряд";
-            else {
-                say = L"Выбраны: ";
-                for (size_t i = 0; i < names.size(); ++i) say += (i ? L", " : L"") + names[i];
-            }
-            say += L". Управление: " + selName;
-        } else {
-            say = selName;
-            for (const Member& m : fresh)
-                if (m.id == selId) say += MemberHp(m);
-        }
-        LogLine(L"party select id " + selId + L" leader " + leader + L" count " + std::to_wstring(count) + L" \"" +
-                say + L"\"");
-        Speak(say, true);
-        if (selId != g_selId) {
-            g_slotsRead = false;    // the quickbar is now this character's: silent re-read
-            g_cb.hpBucket = -1;     // "Моё здоровье" now follows this character
-            g_walking = false;
-        }
-    }
-    if (!g_partyRead)
-        LogLine(L"party first read: selected " + selId + L" " + selName + L", leader " + leader + L", hold \"" +
-                g_holdRaw + L"\"");
-    // Hold position: said when it changes, and once after loading when it is on.
-    if (!g_holdRaw.empty() && g_holdRaw != g_hold) {
-        bool on = g_holdRaw != L"0";
-        if (!g_hold.empty() || on) {
-            std::wstring say = on ? L"Отряд держит позицию и не идёт за вами. Клавиша H отменяет"
-                                  : L"Отряд снова следует за вами";
-            LogLine(L"party hold " + g_holdRaw + L" \"" + say + L"\"");
-            Speak(say, false);
-        }
-        g_hold = g_holdRaw;
-    }
-    g_partyRead = true;
-    g_partyForce = false;
-    g_selId = selId;
-    g_selCount = count;
-    g_leaderId = leader;
-    g_party.swap(fresh);
-}
-
-// Shift+Home: everyone's health.
-void SpeakParty(void* movie) {
-    std::wstring selId, selName, leader;
-    int count = 0;
-    std::vector<Member> list;
-    if (!ReadParty(movie, selId, selName, count, leader, list) || list.empty()) {
-        Speak(L"Отряд недоступен", true);
-        return;
-    }
-    RawObject me;
-    bool meOk = ReadObject((unsigned)_wtoi(selId.c_str()), me);
-    std::wstring say = L"Отряд: ";
-    for (size_t i = 0; i < list.size(); ++i) {
-        say += (i ? L"; " : L"") + list[i].name + MemberHp(list[i]);
-        if (!list[i].injuries.empty()) say += L", травмы: " + list[i].injuries;
-        RawObject o;
-        if (list[i].id == selId) say += L", управление";
-        else if (meOk && ReadObject((unsigned)_wtoi(list[i].id.c_str()), o))
-            say += L", " + DistText(std::hypot(o.x - me.x, o.y - me.y));
-    }
-    if (g_hold != L"" && g_hold != L"0") say += L". Отряд держит позицию";
-    LogLine(L"party list \"" + say + L"\"");
-    Speak(say, true);
-}
-
-// Shift+End: every companion farther than 4 m walks to the controlled character
-// (the same move order as End, one per companion, spread around the leader).
-void GatherParty(void* movie) {
-    std::wstring selId, selName, leader;
-    int count = 0;
-    std::vector<Member> list;
-    RawObject me;
-    if (!ReadParty(movie, selId, selName, count, leader, list) || !ReadObject((unsigned)_wtoi(selId.c_str()), me)) {
-        Speak(L"Отряд недоступен", true);
-        return;
-    }
-    std::wstring called;
-    int k = 0;
-    for (const Member& m : list) {
-        if (m.id == selId) continue;
-        RawObject o;
-        unsigned id = (unsigned)_wtoi(m.id.c_str());
-        if (!ReadObject(id, o) || o.dead) continue;
-        double d = std::hypot(o.x - me.x, o.y - me.y);
-        if (d <= 4.0) continue;
-        double a = 2.0944 * k++ + 2.5;  // 120 degrees apart, behind-ish
-        bool ok = MoveCreatureTo(id, me.x + 2.0 * std::cos(a), me.y + 2.0 * std::sin(a), o.x, o.y);
-        LogLine(L"gather " + m.name + L" " + std::to_wstring(d) + L" m -> " + (ok ? L"ordered" : L"refused"));
-        if (ok) called += (called.empty() ? L"" : L", ") + m.name + L" " + DistText(d);
-    }
-    std::wstring say = called.empty() ? L"Отряд уже рядом" : L"Ко мне: " + called;
-    if (g_hold != L"" && g_hold != L"0") say += L". Отряд держит позицию, клавиша H отменяет";
-    Speak(say, true);
-}
-
-// Shift+Delete: how each companion feels about the hero, from the game's own
-// approval list (Party.Approval.N.{ObjectID, Approval, Desc}: inventory.gfx
-// CreatureUtils.GetApprovalInfo, the bar's tooltip "Одобрение: +12 (Тёплое)").
-// HYPOTHESIS: the list holds every companion met, not only the active party; the
-// log line "approval ..." shows which.
-void SpeakApproval(void* movie) {
-    std::wstring txt;
-    if (!GfxCall(movie, "DAOAccess.Approval", {}, &txt)) {
-        Speak(L"Одобрение недоступно", true);
-        return;
-    }
-    LogLine(L"approval " + txt);
-    std::wstring say;
-    for (const std::wstring& line : SplitW(txt, L'\n')) {
-        auto f = SplitW(line, L'\t');
-        if (f.size() < 4 || f[0].empty()) continue;
-        int r = _wtoi(f[2].c_str());
-        std::wstring name = f[1].empty() ? L"спутник " + f[0] : f[1];
-        say += name + L": " + (r > 0 ? L"+" : L"") + std::to_wstring(r) + (f[3].empty() ? L"" : L", " + f[3]) + L". ";
-    }
-    Speak(say.empty() ? L"Спутников с одобрением нет" : L"Одобрение. " + say, true);
-}
-
-}  // namespace
 
 void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     HWND fg = GetForegroundWindow();
@@ -2036,6 +1130,8 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         CombatTick(movie, now);
         QuickbarTick(movie, now);
         PartyTick(movie, now);
+        PlotTick(movie, now);
+        FadeTick(movie, now);
     }
     for (int f = 0; f < 4; ++f)
         if (Pressed(g_fKeys[f], VK_F1 + f) && usable) {
@@ -2046,9 +1142,12 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
 
     // Quickbar keys: the game's own 1..0 (Ctrl+digit belongs to the menu reader)
     // and Backspace for the list.
-    int slotKey = -1;
+    int slotKey = -1, plotKey = -1;
     for (int d = 0; d < 10; ++d)
-        if (Pressed(g_slotKeys[d], d == 9 ? '0' : '1' + d) && !ctrl) slotKey = d;
+        if (Pressed(g_slotKeys[d], d == 9 ? '0' : '1' + d)) {
+            if (ctrl) plotKey = d;
+            else slotKey = d;
+        }
     bool listKey = Pressed(g_listKey, VK_BACK);
     // The game's quick save and quick load (F5, F9 in KeyBindings.ini of both games)
     // gave no sound at all (2026-11-24: the save landed in QuickSave_1 unannounced).
@@ -2057,7 +1156,9 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     bool front = pid == GetCurrentProcessId();
     if (Pressed(g_quickSave, VK_F5) && front) Speak(L"Быстрое сохранение", true);
     if (Pressed(g_quickLoad, VK_F9) && front) Speak(L"Быстрая загрузка", true);
+    if (usable && plotKey >= 0 && plotKey < 9) { UsePlotAction(movie, plotKey); return; }
     if (usable && slotKey >= 0) { SlotKeyPressed(movie, slotKey); return; }
+    if (usable && listKey && ctrl) { SpeakPlotActions(movie); return; }
     if (usable && listKey) { SpeakQuickbar(movie); return; }
 
     if (!usable || !(next || prev || rep || walk || use || enemyNext || enemyPrev || questKey)) return;
@@ -2067,11 +1168,16 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         return;
     }
     if (questKey) {
+        if (FadeHint(movie, now)) return;
         SpeakQuestHint(movie, now, L"");
         return;
     }
     if (walk && shiftDown) {
         GatherParty(movie);
+        return;
+    }
+    if (walk && ctrl) {
+        WhereNext(movie, now);
         return;
     }
 
@@ -2097,7 +1203,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
             if (g_list[i].Key() == keep) cur = i;
         if (cur == n) g_sel = enemyNext ? 0 : n - 1;  // nothing chosen yet, or it died
         else g_sel = enemyNext ? (cur + 1) % n : (cur + n - 1) % n;
-        SpeakEntry(p, enemyNext ? L"enemy-next" : L"enemy-prev");
+        SpeakEntry(p, enemyNext ? L"enemy-next" : L"enemy-prev", movie);
         return;
     }
 
@@ -2125,18 +1231,18 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         SpeakQuestHint(movie, now, L"Отметок на карте нет. ");
         return;
     }
-    if (g_list.empty()) { SpeakEntry(p, L"empty"); return; }
+    if (g_list.empty()) { SpeakEntry(p, L"empty", movie); return; }
     size_t n = g_list.size();
     if (next) {
         if (!g_selKey.empty()) g_sel = (g_sel + 1) % n;
-        SpeakEntry(p, L"next");
+        SpeakEntry(p, L"next", movie);
     } else if (prev) {
         g_sel = g_selKey.empty() ? n - 1 : (g_sel + n - 1) % n;
-        SpeakEntry(p, L"prev");
+        SpeakEntry(p, L"prev", movie);
     } else if (rep) {
         if (shiftDown) SpeakParty(movie);
         else if (g_cb.in) SpeakCombatStatus(movie, now);
-        else SpeakEntry(p, L"repeat");
+        else SpeakEntry(p, L"repeat", movie);
     } else if (walk) {
         if (g_selKey.empty()) { Speak(L"Сначала выберите объект клавишами PageUp и PageDown", true); return; }
         StartWalk(p, g_list[g_sel], now);
@@ -2144,6 +1250,15 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         // The game's own default action (talk, open, use, pick up, attack), walking
         // there first, as a click on the object. Map notes are places: walk.
         if (g_selKey.empty()) { Speak(L"Сначала выберите объект клавишами PageUp и PageDown", true); return; }
+        if (shiftDown) {
+            std::wstring risk = FadeAttackRisk(movie, p, g_list[g_sel]);
+            if (!risk.empty()) {
+                Speak(L"Не захожу за спину: " + g_list[g_sel].name + L" " + risk, true);
+                return;
+            }
+            GoBehind(movie, p, now);
+            return;
+        }
         const Entry& e = g_list[g_sel];
         unsigned id = (unsigned)_wtoi(e.id.c_str());
         if (e.kind == L"note" || e.origin == L"note") {
@@ -2206,6 +1321,17 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
             }
             if (c < 0) {
                 Speak(c == -4 ? L"Игра не приняла цель: " + e.name : L"Сбой мода при применении, записан в журнал",
+                      true);
+                return;
+            }
+        }
+        // The Fade: no melee order the game would carry out through fire.
+        if (e.foe || e.extra.find(L"враг") != std::wstring::npos || e.kind == L"creature") {
+            std::wstring risk = FadeAttackRisk(movie, p, e);
+            if (!risk.empty()) {
+                LogLine(L"fade attack refused: " + e.Key() + L" \"" + e.name + L"\" " + risk);
+                Speak(L"Не атакую: " + e.name + L" " + risk + L", игра поведёт героя через огонь. Отойдите и ждите, "
+                      L"пока враг подойдёт, или бейте умением издалека",
                       true);
                 return;
             }
@@ -2300,3 +1426,4 @@ void ScannerDumpObjects(void* movie) {
     }
     LogLines(lines);
 }
+

@@ -39,6 +39,12 @@ foreach ($g in $selected) {
     # Loader settings a game needs (games\<game>\loader\global.ini, Dragon Age II only).
     $ini = "$root\games\$g\loader\global.ini"
     if (Test-Path $ini) { $files += @{ From = $ini; To = "$game\scripts\global.ini" } }
+    # Quest guide index built from the game files (games\<game>\data\quests.txt, Origins only).
+    $quests = "$root\games\$g\data\quests.txt"
+    if (Test-Path $quests) { $files += @{ From = $quests; To = "$game\scripts\$mod\quests.txt" } }
+    # Fade guide index (games\<game>\data\fade.txt, Origins only).
+    $fade = "$root\games\$g\data\fade.txt"
+    if (Test-Path $fade) { $files += @{ From = $fade; To = "$game\scripts\$mod\fade.txt" } }
     # Exit watcher (Dragon Age II only, see build.ps1).
     $watch = "$root\build\$g\$($mod)Watch.exe"
     if (Test-Path $watch) { $files += @{ From = $watch; To = "$game\scripts\$mod\$($mod)Watch.exe" } }

@@ -31,6 +31,34 @@ void LogCrash(DWORD code) {
 }
 
 // SEH wrapper: no C++ objects with destructors may live in this function.
+// Watchdog (2026-11-25: the game froze 24 s inside the mod on the death screen and the
+// log could not say where): the game thread notes what it is doing; a thread of ours
+// logs it when one piece of mod work runs over 3 s.
+volatile LONG g_wdAdvanceAt = 0;          // GetTickCount when our part of Advance began, 0 idle
+void* volatile g_wdMovie = nullptr;
+const char* volatile g_wdCall = nullptr;  // agent method being invoked
+volatile LONG g_wdCallAt = 0;
+char g_wdArg[96] = "";
+
+DWORD WINAPI WatchdogThread(void*) {
+    LONG reportedFor = 0;
+    for (;;) {
+        Sleep(500);
+        LONG at = g_wdAdvanceAt;
+        if (!at || at == reportedFor) continue;
+        // Signed: the work may have begun after this thread read the clock.
+        LONG ms = (LONG)(GetTickCount() - (DWORD)at);
+        if (ms < 3000) continue;
+        reportedFor = at;
+        const char* call = g_wdCall;
+        LONG callAt = g_wdCallAt;
+        wchar_t b[400];
+        swprintf_s(b, L"watchdog: mod work in %s running %u ms; agent call %S(%S) for %u ms", MovieFileName(g_wdMovie),
+                   (unsigned)ms, call ? call : "none", call ? g_wdArg : "", call ? (unsigned)(GetTickCount() - (DWORD)callAt) : 0u);
+        LogLineNow(b);
+    }
+}
+
 void SafeOnMovieAdvance(void* movie) {
     DWORD code = 0;
     __try {
@@ -85,7 +113,12 @@ float __fastcall AdvanceHook(void* self, void* /*edx*/, float dt, unsigned catch
     }
     float r = g_advance(self, dt, catchUp);
     QueryPerformanceCounter(&t1);
-    if (!g_readerDisabled) SafeOnMovieAdvance(self);
+    if (!g_readerDisabled) {
+        g_wdMovie = self;
+        InterlockedExchange(&g_wdAdvanceAt, (LONG)(GetTickCount() | 1));
+        SafeOnMovieAdvance(self);
+        InterlockedExchange(&g_wdAdvanceAt, 0);
+    }
     QueryPerformanceCounter(&t2);
     double mod = Ms(t1, t2);
     g_perf.gameMs += Ms(t0, t1);
@@ -124,6 +157,7 @@ bool GfxInstall() {
     vt[kSlotAdvance] = (void*)&AdvanceHook;
     VirtualProtect(&vt[kSlotAdvance], sizeof(void*), old, &old);
     LogLine(L"gfx: GFxMovieRoot vtable checked, Advance hook installed (slot 30)");
+    if (HANDLE h = CreateThread(nullptr, 0, WatchdogThread, nullptr, 0, nullptr)) CloseHandle(h);
     return true;
 }
 
@@ -158,7 +192,13 @@ bool GfxCall(void* movie, const char* method, std::initializer_list<GfxArg> args
         ++n;
     }
     GFxValue r;
+    g_wdArg[0] = 0;
+    for (const GfxArg& a : args)
+        if (!a.isNumber) { strncpy_s(g_wdArg, a.s.c_str(), _TRUNCATE); break; }
+    g_wdCallAt = (LONG)GetTickCount();
+    g_wdCall = method;
     bool ok = g_invoke(movie, method, &r, n ? argv : nullptr, n);
+    g_wdCall = nullptr;
     if (result) {
         result->clear();
         if (ok) ValueToText(r, *result);

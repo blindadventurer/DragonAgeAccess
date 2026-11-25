@@ -263,11 +263,48 @@ std::string ObjectClass(void* obj) {
     return buf;
 }
 
-size_t EnumObjects(std::vector<RawObject>& out, unsigned maxId) {
+namespace {
+// The engine's own object list (decrypted dump and a live read 2026-11-25 18:55,
+// games\da2\NOTEBOOK.md, Proven facts, Engine object list): GetObjectManager 0x90C680 =
+// mov eax,[0xD68238]; ret. Its id map (find 0x7C3190): list end node *(m + 0x1C), size
+// *(m + 0x20), node +0 next, +8 key (object id). 369 ids = size in the prologue.
+constexpr DWORD kObjMgrPtr = 0xD68238, kObjMgrGet = 0x90C680, kObjMgrFind = 0x7C3190;
+
+bool ListUsable() {
+    static const unsigned char get[] = {0xA1, 0x38, 0x82, 0xD6, 0x00, 0xC3};
+    static const unsigned char find[] = {0x83, 0xEC, 0x08, 0x55, 0x56, 0x8B, 0xF1, 0x83, 0x7E, 0x20, 0x00};
+    static int ok = -1;
+    if (ok < 0) {
+        ok = !memcmp((void*)kObjMgrGet, get, sizeof get) && !memcmp((void*)kObjMgrFind, find, sizeof find);
+        LogLine(ok ? L"objects: engine object list on" : L"objects: engine object list code differs, id walk used");
+    }
+    return ok == 1;
+}
+
+// Ids of the manager's map; -1 when the list cannot be read (then the id walk).
+int ListIds(unsigned* ids, int cap) {
+    __try {
+        const unsigned char* m = *(const unsigned char* const*)kObjMgrPtr;
+        if (!m) return -1;
+        const unsigned char* end = *(const unsigned char* const*)(m + 0x1C);
+        unsigned size = *(const unsigned*)(m + 0x20);
+        if (!end || size > 1000000) return -1;
+        int n = 0;
+        unsigned steps = 0;
+        for (const unsigned char* node = *(const unsigned char* const*)end; node != end;
+             node = *(const unsigned char* const*)node) {
+            if (!node || ++steps > size + 1) return -1;  // broken or changing list
+            if (n < cap) ids[n++] = *(const unsigned*)(node + 8);
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+// The old way: every id from 1 on until 30000 in a row are free.
+void WalkIds(std::vector<RawObject>& out, unsigned maxId) {
     static unsigned s_high = 0;
-    static DWORD s_slowLogAt = 0;
-    DWORD t0 = GetTickCount();
-    out.clear();
     unsigned misses = 0;
     unsigned floorId = maxId > s_high ? maxId : s_high;
     for (unsigned id = 1; id <= 1000000; ++id) {
@@ -275,21 +312,51 @@ size_t EnumObjects(std::vector<RawObject>& out, unsigned maxId) {
         RawObject r;
         if (ReadOne(id, &r)) {
             if (id > s_high) s_high = id;
-            r.cls = ObjectClass(r.ptr);
-            FindStrings(r.ptr, r.tag, r.name);
-            if (!std::isfinite(r.x) || !std::isfinite(r.y) || std::fabs(r.x) > 1e5 || std::fabs(r.y) > 1e5)
-                r.posOk = false;
             out.push_back(r);
             misses = 0;
         } else {
             ++misses;
         }
     }
+}
+}  // namespace
+
+size_t EnumObjects(std::vector<RawObject>& out, unsigned maxId) {
+    static DWORD s_slowLogAt = 0;
+    static int s_compared = 0;
+    DWORD t0 = GetTickCount();
+    out.clear();
+    static std::vector<unsigned> ids(200000);
+    int n = ListUsable() ? ListIds(ids.data(), (int)ids.size()) : -1;
+    if (n >= 0) {
+        for (int i = 0; i < n; ++i) {
+            RawObject r;
+            if (ReadOne(ids[i], &r)) out.push_back(r);
+        }
+        // Until proven in a test: the first few lists are checked against the walk.
+        if (s_compared < 3 && out.size() > 20) {
+            ++s_compared;
+            std::vector<RawObject> walked;
+            DWORD w0 = GetTickCount();
+            WalkIds(walked, maxId);
+            LogLine(L"objects: list " + std::to_wstring(n) + L" ids, " + std::to_wstring(out.size()) + L" read in " +
+                    std::to_wstring(w0 - t0) + L" ms; walk " + std::to_wstring(walked.size()) + L" in " +
+                    std::to_wstring(GetTickCount() - w0) + L" ms");
+        }
+    } else {
+        WalkIds(out, maxId);
+    }
+    for (RawObject& r : out) {
+        r.cls = ObjectClass(r.ptr);
+        FindStrings(r.ptr, r.tag, r.name);
+        if (!std::isfinite(r.x) || !std::isfinite(r.y) || std::fabs(r.x) > 1e5 || std::fabs(r.y) > 1e5)
+            r.posOk = false;
+    }
     DWORD ms = GetTickCount() - t0;
     if (ms > 40 && GetTickCount() - s_slowLogAt > 30000) {
         s_slowLogAt = GetTickCount();
-        LogLine(L"objects: " + std::to_wstring(out.size()) + L" read in " + std::to_wstring(ms) +
-                L" ms, highest id " + std::to_wstring(s_high));
+        LogLine(L"objects: " + std::to_wstring(out.size()) + L" read in " + std::to_wstring(ms) + L" ms" +
+                (n >= 0 ? L" from the engine list" : L" by id walk"));
     }
     return out.size();
 }
@@ -347,6 +414,15 @@ int InteractWith(unsigned id, bool inCombat) {
 // The ability targeting state is proven only in Origins (its objects.cpp); Dragon
 // Age II keeps the game's own behaviour until it is found in this exe.
 unsigned PendingAbility() { return 0; }
+// Placeable appearances are not read in this exe yet: the shared navigation falls
+// back to door words in tags and names (half width 1.6 m).
+float DoorHalfWidth(const RawObject&) { return 0.0f; }
+// Dragon Age II doors have no broken state: statecnt_door_default.gda (core 2da.rim,
+// read 2026-11-25) holds 0 Unlocked (action 1 Open), 1 Locked (3 Unlock), 2 Open and
+// 3 Open_2 (2 Close); cage and secret doors the first three. The action reader
+// 0x5B43D0 (CCPlaceable vtable 0xBF7134 slot 0x104) takes the state u16 at +0x510
+// through the controller at +0x50C, as Origins does at +0x658 / +0x654.
+bool DoorBroken(const RawObject&) { return false; }
 std::vector<ReceivedItem> TakeReceivedItems(unsigned) { return {}; }
 int CastPendingOn(unsigned, bool, unsigned* ability) {
     *ability = 0;

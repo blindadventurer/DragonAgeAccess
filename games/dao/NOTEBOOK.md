@@ -463,6 +463,177 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       test 2026-11-22 15:55: 17 ambient lines (style 3, the Ostagar priest's
       sermon, the soldiers) and 52 style 0 texts ("Оглушен!", talents) spoken;
       one "floaty: no FloatyLayer class" was a movie without that layer.
+- Health while browsing (2026-11-25, player: on pause the enemies' health was not
+  spoken while browsing; SpeakEntry never said it, only Enter and the quarter
+  alerts did). core\src\scanner.cpp HealthWord: a live enemy (Враги, or a quest
+  foe) reads "враг, Гарлок, 72%, 5 м, ...", a party member ", здоровье 72%", from
+  DAOAccess.Combat(id) (Attributes.7 of that id); bodies and entries without
+  catalogue health say nothing more. Shared core: Dragon Age II built too (says
+  nothing more when its catalogue gives no health). Origins deployed 2026-11-25,
+  NOT tested. Test: in a fight, pause, ] and [ through enemies and PageDown in
+  Отряд; each line carries the percent.
+- Side and backstab walk (2026-11-25, the player's friend: a rogue must hit enemies
+  in the back; game texts 238092, 379420 "Движение в бою" widens the flank angle,
+  379468 "Удар милосердия": stunned or paralysed targets count as backstabs; floaty
+  376629 "Удар в спину!", which our floaty reader should already speak, never seen
+  in our logs because no rogue fought yet). Agent Combat's 8th field = the target's
+  WorldOrientationY. An enemy within 20 m reads "..., 72%, смотрит на вас / к вам
+  боком / к вам спиной" (angle between its forward and the line to the controlled
+  character: up to 60, 60-120, from 120; the game's own angle unknown). Log "side
+  <id> o= angle=". Shift+Enter on a live enemy: already behind (120+) and within
+  3.5 m = attack now ("Уже за спиной, атакую"); else walk to 2 m behind its back
+  ("Иду: за спину: X"), the point followed while it turns (re-order when it moved
+  1 m, log "behind: point moved"), "Цель убита" if it dies, and on arrival the
+  combat-mode attack "Атакую со спины: X". Walks no longer count a stop while
+  Client.Paused (an order given on pause runs after it). Deployed 2026-11-25.
+  PROVEN 2026-11-25 03:34-03:35 (player, Fade Weisshaupt, two Стражи fighting the
+  hero): creatures' WorldOrientationY follows the hero's convention: guard 25115
+  o=-163.1 at (102.24,49.56), hero at (104.21,43.05): forward (0.29,-0.96) equals
+  the direction to the hero, angle 0; guard 25105 o=-76.4 at (102.35,42.60):
+  forward (0.97,0.24), the hero due east-north-east, angle 0. Shift+Enter walked
+  9 m to the guard's back, the point followed it twice, "Атакую со спины: Страж"
+  (action 4). Whether the game counted backstabs is not known (a warrior).
+- Fade map and DLC menu (2026-11-25, player in the Fade at the first pedestal
+  "Теневой пьедестал", game running): FadeMap (fademap.gfx) read 10 pins "без
+  подписи" plus the hover text PinName_mc ("Кошмарный сон"); the DLC menu
+  PRCContentManager read each installed row as "Включено"/"Выключено" without a
+  name. FFDec: FadeMap.InitPinIcon primes SharedLibrary.FadeMapPinIcon from
+  WorldMap.FadeMap.Locations.N (m_sName, m_nState 1 hidden / 2 active / 3 grayed
+  out / 4 unlockable / 5 complete, PinClicked travels on 2 and 5,
+  FadeMap.nPlayerLocationIndex = where the party is); StatusListEntry rows read
+  ContentManager.PRCInstalledContentList.N.{Name, Status, MeetsRequirements}, their
+  StatusCheckbox sends PRCContentManager.AddInEnable / AddInDisable <N>. Agent
+  (A.Line): a Fade pin's Button_mc reads "<name>, можно перейти / пройдено, можно
+  перейти / закрыто / пока не открыто[, вы здесь]", hidden pins are left out; a
+  content row reads "<name>, включено / выключено[, не хватает требований]" and
+  Enter on it (A.Press) sends the checkbox's message, returning "addin	<name>	
+  <new state>" (menu.cpp speaks "<name>: включено"). The agent was copied into the
+  running game 2026-11-25 (both daoaccess.gfx copies, SHA-256 324c43ac...6ce5), so
+  new movies load it; the DLL part (speech after Enter in the DLC menu) deployed
+  after the game closed, 2026-11-25. Test 2026-11-25 04:02 (player): pins read with
+  names and states (PROVEN); content rows read their names but no state ("Крепость
+  Стражей, 1 из 24"): menu.cpp ItemText took an "entry" value only as 1 / 0
+  (выбрано). Fix 2026-11-25 13:30: any other value word is said (", включено"),
+  built for both games, deployed ~13:45. Enter on a row not tried yet.
+- Fade forms and army calls (2026-11-25, player in the Fade with the mouse form,
+  no way to take it; the game's tutorial: "Меню «Принятие другой формы в Тени»").
+  FFDec armycontrol.gfx: the HUD movie ArmyControl shows ArmyStickyButton buttons
+  for ArmyControl.ActionSet 2 (Fade forms) or 1 (allied armies, final battle);
+  button N reads ArmyControl.Armies.N.{ArmyId (row of plotactiondefines, 2DA table
+  142, NameStrRef column hash 846460685), State 1 enabled / 2 disabled / 3 active,
+  Health, Updated}, ArmyControl.Enabled; a click sends "ArmyControl.UsePlotAction
+  N". The menu reader skips this HUD movie, so only a mouse click worked. Agent
+  DAOAccess.PlotActions / UsePlotAction; scanner.cpp: Ctrl+Backspace lists
+  ("Облики: Ctrl+1 <name>, принят; Ctrl+2 <name>"), Ctrl+1..9 uses the Nth listed
+  ("Облик: <name>"), PlotTick says once when the set or the buttons change
+  ("Облики на панели: N. Список: Ctrl+Backspace, выбрать: Ctrl и цифра"); log
+  "plot actions ...". Ctrl+digit is bound to nothing in KeyBindings.ini (quick slots
+  are bare digits; the game tells modifiers apart: Shift+F1 is its own binding).
+  Built for both games 2026-11-25, deployed by a watcher when the game closed. NOT
+  tested. A mouse hole is then used with Enter ("Мышиная нора, использовать,
+  нужна форма мыши" is already in the scanner).
+  PROVEN 2026-11-25 04:22-04:44: Ctrl+1 put on and took off the mouse form ("Облик:
+  Мышь", the game then said "Обличье мыши"; state 1 -> 3 -> 1, pressing the worn form
+  again takes it off).
+- Fade guide v1 (player 2026-11-25: "пошаговое прохождение тени ... куда отправиться в
+  первую очередь за обликами и куда двигаться, как в башне круга"; built for both
+  games 2026-11-25 ~13:40, deployed to Origins ~13:45, NOT tested). Data games\dao\data\fade.txt by
+  games\dao\tools\fadeindex.py (game files extracted into games\dao\work\fade with
+  rimx.py from designer*.erf, extradesignerscripts.rim, al_cir3*.rim; shipped as
+  scripts\DAOAccess\fade.txt by deploy.ps1 / make_release.ps1; Dragon Age II has none,
+  log "fade: no fade.txt"). Code: scanner.cpp section "Fade guide", nav.cpp
+  NavSetExtra / NavPlan.
+  - Fire walls: 23 polygons of cir300tr_firey_death and cir340tr_fire_blocker closed
+    for every walk unless the fire form is worn (cause: two deaths 04:34-04:35, see
+    Test log). Doors that need a form (golem doors; the flame doors
+    cir330ip_fade_door_quest, cir000ip_fdoor_second_blocker) closed unless it is worn.
+  - Passages: 61 destinations (rule in Proven facts, Fade passages).
+  - Goals in order (journal texts + GameBanshee, Resources): mouse (Raw Fade, mouse
+    apprentice), fire (Burning Tower, templar dreamer), spirit (Darkspawn Invasion,
+    templar spirit), golem (Mage Asunder, cursed mage), then the bosses of Darkspawn,
+    Burning Tower, Mage Asunder, Templar's Nightmare, Raw Fade, then the Sloth demon.
+    A form goal is done when its button is on the panel; a boss when its island quest
+    is completed or its journal text holds the DONE flag's words. A goal that needs a
+    form not learned yet is put aside until the forms change; islands the last Fade
+    map did not offer come after offered ones. HYPOTHESIS: the order (Burning Tower
+    before Darkspawn, because fire walls lie on the way to the templar spirit).
+  - Keys in the Fade: Delete = guide line (goal, target, distance, passages or the
+    form missing; Delete again within 15 s = journal as before); Ctrl+End = walk there:
+    plan (NavPlan: grid regions joined by passages the learned forms open, fewest
+    passages), walk to the first passage, put on its form (plot action button), use it
+    (InteractWith), wait for the jump (4 m) or 2.5 s for a door, plan again; a person
+    is met in the usual form (mouse taken off; fire kept, its way may lead through
+    flames); another island: walk to the reachable pedestal and use it. A fight stops
+    the run ("Бой ... Ctrl+End после боя", and how to take off the mouse form). A new
+    goal is announced by itself. The Fade map opens on the guide's island with "Гид:
+    выберите «...»".
+  - Log lines: "fade: N forms...", "fade area", "fade extra", "fade goal", "fade go ...
+    plan: ...", "fade wear", "fade use", "fade run stopped", "fade map advice".
+  - Test 2026-11-25 14:05-14:07 (player, Burning Tower, mouse form): Delete and Ctrl+End
+    worked ("Спящий храмовник, путь: Мышиная нора", plan 1 passage 26410 at
+    (65.7,99.6), route 74 m round the fire walls); a fight began at 28 m and stopped
+    the run as built. Then Enter on "Горящий храмовник" killed the hero twice (75% to
+    nothing in 1.6 s: the game's own chase into a fire wall, floating damage only 21 and
+    28). Fix v1.1 (built ~14:30, deployed ~14:35, NOT tested): in the Fade a melee order (Enter, Shift+Enter) on an
+    enemy within 2.5 m of a fire wall or unreachable on foot is refused ("Не атакую: X
+    стоит в огне / за огнём или преградой ..."), log "fade attack refused". HYPOTHESIS:
+    the game's chase after an accepted attack can still lead into fire.
+  - Test 2026-11-25 14:19-14:24 (player, v1.1): PASSED as far as played. Burning
+    Tower: the run stopped for fights, "fade attack refused" kept the hero out of the
+    fire (enemies came and died), then Ctrl+End: mouse form put on, mouse hole 26410
+    used, form taken off, the templar dreamer met; fire form learned 14:22:18, the goal
+    moved to the Darkspawn Invasion by itself, pedestal walked to and used, the Fade
+    map put the cursor on "Вторжение порождений тьмы". Darkspawn Invasion: plan "сквозь
+    огонь, затем сквозь огонь", fire form put on, walls opened ("fade extra ... open"),
+    walked through. No watchdog line, no stall.
+  - Rewards v1.2 (player 2026-11-25: "гид их не пропустил ... выйти с максимальной
+    прибылью"; built and deployed ~15:00, NOT tested). fade.txt R lines: the 21
+    attribute essences (templates cir000ip_reward_*: Raw Fade 2, Burning Tower 5,
+    Darkspawn 3, Mage Asunder 8, Templar's Nightmare 2, Weisshaupt 1; GameBanshee also
+    counts 21). Will and magic essences need the spirit form (their scripts
+    cir000ip_will_reward / cir000ip_magic_reward name cir000ip_fade_spirit_fx;
+    HYPOTHESIS for the Burning Tower magic one, which GameBanshee does not mark). The
+    guide: before leaving an island (goal elsewhere) it takes every essence reachable
+    with the forms learned, fewest passages first, wearing the spirit form when needed;
+    a goal "rewards" before the Sloth demon sends to every island with essences left
+    (Weisshaupt too). An essence counts as taken only when its object is gone or not
+    usable (checked every 5 s on the island and 3 s after a use: "Взято: ... Эссенций
+    осталось в Тени: N", else "Эссенция не взялась"); kept across sessions in
+    scripts\DAOAccess\fade_taken.txt (area|x|y). Not tracked: what the player took
+    before v1.2 on islands not visited since (the sweep will look there). Codex books
+    and statues are not offered (no lasting reward).
+    Test 2026-11-25 15:29-15:33 (player, Burning Tower): fire form gained, the guide
+    then headed for the pedestal with 3 essences in Добыча. Correct: all three "не
+    дойти" (cunning and constitution behind the spirit door, the font of strength by
+    Rhagos behind the golem door, magic needs the spirit form); the int one at
+    (-4.0,-28.4) was marked taken. Player could not tell why. v1.3 (~15:45, deployed):
+    leaving an island with essences left says "На этом острове остались эссенции: N,
+    сейчас до них не дойти, нужен облик ... Гид вернёт сюда позже". Also the watchdog
+    printed false "running 4294967295 ms" lines (unsigned clock difference when the
+    work began after the thread read the clock); now signed.
+  - Templar's Nightmare v1.4 (player 2026-11-25 evening: "в кошмарном сне храмовника
+    наш гид отказался работать"; built for both games, deployed to Origins ~18:30, NOT
+    tested). Log 17:36-17:37: every plan to the boss (Веревил, cir340cr_succubus_boss)
+    said "no chain from region 7 of 19, forms 15" even with all four forms. Causes, from
+    the .are (scratch are340.py): (1) the Fade portal to the fourth hub (placeable tagged
+    cir340wp_jump_5 at (-28.0,-28.4)) lands at (146.0,-85.9), INSIDE the fire wall
+    polygon cir340tr_fire_blocker (checked even-odd), so the planner found no open cell
+    at the landing and the portal led nowhere; (2) the boss stands at (97.9,-48.5)
+    behind cir340ip_succubus_door (106.2,-49.2), HYPOTHESIS the unusable door 30523
+    (appearance 93, act 1, usable 0, SHUT in "nav doors") that only her scene opens
+    (trigger cir340tr_ko_found at (122.0,-51.9), unconscious templar at (99.6,-48.2)).
+    Fix: NavPassage.toWall (a jump landing in a fire wall needs the fire form and reaches
+    every side of that wall); NavPlan(..., &closest) gives the chain to the reachable
+    place nearest a goal no form opens (at most 30 m), FadeGo walks there ("дальше
+    закрыто, такую дверь открывает только сюжет. Подхожу как можно ближе"), Delete
+    says it too. Log "fade go near ...", "plan: ... only near (x,y)". Also seen: every
+    Fade portal here stands on a sealed door genip_door_tev_lrg_r (use 0), which the
+    nav closes as a disc; the portal 30550 was still walked to and used (17:37:06).
+    After the scene the demon flees through the mouse hole cir340wp_pride_demon
+    (92.1,-57.2) to (134.6,45.0): whether the guide then follows is NOT checked.
+  - Offline test 2026-11-25 (scratch plantest.cpp with nav.cpp on a made-up grid):
+    no forms -> no chain; mouse + fire -> hole, jump, fire in order; a closed fire wall
+    makes the route unreachable, an opened one does not.
 - Party selection v1 (2026-11-18 ~20:00, adding proven 21:37, see test log; player: only "Удалить все"
   and "Принять" readable): the PartyPicker screen now starts with one item per
   candidate from the game mode's own list: "Морриган, уровень 6, в отряде /
@@ -575,10 +746,152 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     the form they need and where the other end of a pair is ("Мышиная нора, нужна
     форма мыши, второй конец: 15 м, слева"). From game files only; NOT seen in the
     game (the party never reached the tower, see Test log).
+- Doors on the way (2026-11-24 evening, player chose "доработать мод" after the
+  Circle Tower stall, see Pitfalls; shared scanner.cpp HandleBlockingDoor; built
+  for both games, deployed to Origins 2026-11-24 ~20:10, NOT tested): when a walk stops (3 s still) with a
+  closed door within 4 m (CCPlaceable whose tag or name says door / gate / двер /
+  ворот, not open, not the walk's target), a usable door with action 1 Open is
+  opened by the game's default action ("Открываю: Дверь"), the retries start again
+  and the next stop repeats the order (at most 4 doors a walk, each door once); a
+  locked or unusable door ends the walk: "Путь закрыт: Дверь, заперта[, открыть
+  нельзя]. Нужен обход. <target>, N м, <direction>". Log "walk blocked by door
+  <id> ... usable u act a/b at d m", "walk opens door <id> -> action N". Basis:
+  Ghidra shows a grid path search (Pathfinding::MapSearchEnvironment,
+  MapAbstractionSearchEnvironment) and the layout ships only room collision
+  (.phy) and no door data, so HYPOTHESIS that the planner ignores doors.
+  No way round a locked door yet (the planner cannot be told to avoid it).
+- Quest navigator (player 2026-11-24: "приходится хаотично тыкать на все объекты,
+  маркеры заданий появляются редко"; chose "сюжетные объекты + цепочки", start now):
+  - Step 1, built for both games, deployed to Origins 2026-11-24 ~20:10, NOT tested (scanner.cpp
+    AddSpecials, AreaOwnTag): people with a conversation, objects and loot whose
+    tag belongs to the area's own module ("cir210ip_...", three letters, three
+    digits, two letters, underscore; not gen*, zz*) join Задания as "особое,
+    <name>"; a name met twice among them is left out (Redcliffe tags its militia
+    arl100cr_militia_1..4). Expected on Circle Tower level 2: Овэйн, Годвин (when
+    active), the blood mages, the amulet body, Irving's desk, shelf and book, the
+    toppled statue, the belcache. Creature tags proven readable (objdump: tag
+    arl100cr_isolde name Изольда).
+  - Step 2 (player chose "сначала цепочки" before deploying), built for both games,
+    deployed to Origins 2026-11-24 ~20:10 with quests.txt, NOT tested in the game: the quest guide (scanner.cpp
+    AddQuestGuide, LoadGuide; index games\dao\data\quests.txt, 3505 lines, shipped
+    as bin_ship\scripts\DAOAccess\quests.txt by deploy.ps1 and make_release.ps1;
+    Dragon Age II has no index, so the guide stays off there, log "guide: no
+    quests.txt"). Built by games\dao\tools\questindex.py from the files extracted
+    out of modules\single player\data\designer*.erf, extradesignerscripts.rim and
+    al_*.rim (rimx.py): 597 plots, 4515 flag setters. In Задания for every open
+    quest: people and objects here whose dialogue or script sets a journal step of
+    its family ("по заданию «X», Овэйн"), and the exit on the shortest way to the
+    nearest area of that quest the mod has not seen yet ("по заданию «X», Третий
+    этаж"); Delete adds "Дальше: выход «Третий этаж»". Area = voted from the tags
+    of exits and quest objects present (no catalogue field needed); visited areas
+    in scripts\DAOAccess\visited.txt; lower-numbered areas of the same module and
+    the way back rank last. Log "guide area <resref> (from ...)", "guide in
+    <area>: <quest>:<entry> ... <quest>-><exit>-><area>(score)". Simulated on the
+    files (scratch guidesim.py): tower level 2 -> cir210ip_to_level_3 (Owain
+    listed as a setter of the Litany step he already gave), level 3 -> level 4,
+    level 4 -> cir230ip_to_harrowing, level 1 coming from the docks -> level 2 and
+    Greagoir; Redcliffe village (arl000pt_contact_eamon) -> Изольда, Теган, the
+    chantry door. Known gaps: no runtime plot flags, so steps already done still
+    list their people; steps set by plot or cutscene scripts have no setter; the
+    Fade is reached by story, not exits.
+  - Awakening added 2026-11-25 evening (built, deployed, NOT tested in the game): its
+    designer*.erf are plain ERF V2.0; games\dao\tools\rimx.py extracted .plo .dlg .ncs .utc
+    .utp .utt .are from addins\dao_prc_ep_1\module\data\*.erf, *.rim and
+    module\patch\patch000.erf into games\dao\work\ep1; questindex.py with QI_TLK = the ENPY
+    talk table ...\override\enpy\AddIns\dao_prc_ep_1\module\data\talktables\
+    dao_prc_ep_1_ru-ru.tlk (the game's own en-us add-in tables and ENPY's _c_ru-ru one do
+    not load with tlk.py: another TLK layout). Result: 265 plots, 349 S, 134 P, 723 R, 113 L
+    lines (exits with destination "none", Awakening's fire bases, left out), no plot name
+    shared with the campaign; merged into games\dao\data\quests.txt (4 821 lines).
+  - Coverage check 2026-11-25: quests.txt holds only the main campaign (P lines by
+    prefix: lit 53, orz 36, den 30, ntb 27, cir 20, arl 16 ...; none for kcc, gwb,
+    shl). The player's open quests "Возвращение в Остагар" (kcc000pt_*), "Пик
+    Солдата" (gwb000pt_main) and "Голем в Хоннлите" (shl100pt_main) come from the
+    add-ins dao_prc_cp_1, dao_prc_nrx_1 (Warden's Keep) and dao_prc_cp_2, and have
+    no guide. Their designerplots.erf / designerscripts.erf are ERF V2.2 with flags
+    0x21 (encrypted, BioWare DLC protection); only dao_prc_cp_1_dscripts.rim is a
+    plain V2.0. Decision: the mod does not decrypt DLC files; DLC quests rely on
+    the game's own markers and the journal (Delete).
+    Proven working in the log: tower levels 2, 3, 4 ("guide area ... first visit",
+    "Дальше, задание. Иду: ..."). In the Fade (Вейсхаупт) no "guide area" line: its
+    objects' tags vote for no single area, so the guide is silent there although the
+    index has the Fade areas (cir300-cir370). Candidates for the area: the catalogue's
+    Area.ResRef (read by map.gfx) or WorldMap.FadeMap.PlayerLocation.AreaTag
+    (fademap.gfx), not yet read.
+  - Fix 2026-11-25 (deployed to Origins with the DLL part of the Fade map / DLC menu
+    work, Dragon Age II built; NOT tested): AddQuestGuide first asks CatalogueArea:
+    Area.ResRef, Area.Tag, WorldMap.FadeMap.PlayerLocation.AreaTag,
+    WorldMap.PrimaryMap.PlayerLocation.AreaTag, taking the first answer that is an
+    area the index names (Guide.known: every R, S and L area); else the tag vote as
+    before. Log "guide catalogue <path>=<value> ... -> <area|none>" once per change,
+    which shows which field holds the .are resref. Walks with no path grid now log
+    "nav: no grid at x y in "<area>", walking straight".
+  - File formats proven on the files 2026-11-24: .plo (GFF V4 PLTS) PLOT 3 name,
+    13007 GUID, 13008 journal title, 13017 / 13025 parent name / GUID, flags 13000
+    (13001 number, 13002 name, 13004 journal text, 13005 255 = defined flag);
+    .dlg (GFF V4 CONV) lines NTRY / RPLY: 12208 condition and 12209 action
+    {12300 plot GUID, 12301 flag}, 12202 speaker; generic fields (type 0xFFFF:
+    u16 type, u16 flags, u32 offset) resolved in gff4.py. .ncs: a plot call
+    pushes CONSTI value (04 03), CONSTI flag, CONSTS GUID (04 05 00 20 + 32
+    chars), then JSR (1E 00 rel32) to the script's own wrapper; "SetPlot [" or
+    "GetPlot [" in that wrapper tells set from get (ncsplot.py). Exits: variable
+    PLC_AT_DEST_AREA_TAG in the .utp template (cir210ip_to_level_3 ->
+    cir220ar_tower_level_3). Creature dialogue: .utc DialogResRef; placeable:
+    Conversation; scripts: EventScript.
+- Navigation v1 (player 2026-11-24 late: the goal is the whole game by scanner and
+  autowalk, never manual walking; chose route A "the game's own path grid" over the
+  room graph from files and over a barrier-only patch). Built for both games,
+  deployed to Origins ~22:10, tested 2026-11-24 22:12-22:37 (Test log): the hero
+  walked round the east barrier side to the shambling door and Godwin's closet, then
+  was shut in (broken doors counted as shut). Fix v1.1 2026-11-25: DoorBroken (below),
+  built for both games, deployed to Origins 2026-11-25 01:04, NOT tested (Dragon Age II has no grid: ReadNavGrid stub, the
+  old walking stays). Offline test on the live level 2 grid (scratch navtest.cpp with
+  core\src\nav.cpp): from (-17, 8) Owain 27 m, the east blood mages 68 m by the
+  east way, stairs up / west ring / Irving's room unreachable, border blockers the
+  locked door 22348 and barriers 22351 / 22328; a full search 0.8 ms.
+  - core\src\nav.h / nav.cpp (shared): Dijkstra over the grid with the game's step
+    rule (PathMap_CanStep), no corner cutting; doors, gates and barriers that cannot
+    be opened (DoorHalfWidth > 0 or door words, not open, not usable-with-Open, not a
+    usable exit, not DoorBroken) closed as discs; legs straightened by line of sight,
+    at most 20 m. "nav doors: id:appearance:act0/act1:usable:verdict ..." is logged
+    whenever the doors weighed or their verdicts change.
+  - games\dao\src\navgrid.cpp ReadNavGrid; objects.cpp RawObject.appearance and
+    DoorHalfWidth (55 door rows of placeable_types.gda with half widths);
+    DoorBroken: an appearance on StateCnt_Door with no action (state Dead / Dead_2).
+  - Walking (scanner.cpp StartWalk / WatchWalk): the route is walked leg by leg
+    (next leg at 1.5 m); "Сейчас не дойти: X. Путь перекрывает: <blocker>, N м,
+    <direction>." when there is no way; ", в обход, путь N м" when the way is much
+    longer than the line; a stop with nothing to open: two repeats, then a 0.7 m disc
+    1 m ahead is learned as blocked for the area and the way searched again (at most
+    3 a walk). Locked doors no longer end a searched walk (they are walls already).
+  - Scanner: ", не дойти" in an entry's line when the grid says so.
+  - Ctrl+End "Куда дальше": quest targets and quest people / objects, then the
+    guide's exit, then other exits, then the nearest unexplored part (4 m bins, 10 m
+    around every place the hero stood), skipping what was walked to in this area;
+    nothing left: "Здесь всё изведано. Путь перекрывает: ..." plus the nearest
+    reachable enemy ("Возможно, проход откроется после боя").
+  - Coverage check 2026-11-25 (log since 2026-11-24 22:00): 44 walks, every one on
+    a searched route ("route N legs"), in Circle Tower levels 2, 3, 4 and the Fade
+    (Вейсхаупт, 65 m to Duncan). Outdoor areas, towns and camp not walked since
+    v1: the grid is the engine's own for every area (HYPOTHESIS until a walk there
+    shows "nav: route"). A walk with no grid falls back silently (NoGrid is not
+    logged).
+  - Log lines: "nav: route N legs, M m, ... (x,y)...", "nav: unreachable ...",
+    "walk leg i of n", "nav: learned block at", "nav border blockers:", "where next:".
 ## Resources
 
 Community, tools, dumps and documentation found for this game, one link each with
 what it gives.
+
+- GameBanshee Fade walkthrough (read 2026-11-25 in the built-in browser; the Dragon
+  Age fandom wiki answered with a bot check, not bypassed):
+  https://www.gamebanshee.com/dragonageorigins/walkthrough/thefade-overview.php and
+  thefade-therawfade.php, -thedarkspawninvasion.php, -theburningtower.php,
+  -themageasunder.php, -thetemplarsnightmare.php: which island gives which form
+  (Raw Fade mouse, Burning Tower burning man, Darkspawn Invasion spirit, Mage Asunder
+  golem), each island's boss, essences, flames needing the burning man, massive
+  doors needing the golem; three companion nightmares open after the two demons next
+  to each; then the Inner Sanctum (Sloth demon).
 
 Accessibility search, 2026-11-16 (nothing found anywhere):
 
@@ -632,6 +945,42 @@ Modding tools and community, checked 2026-11-16:
   Nexus pages and downloads are behind a bot check (403 to automated
   fetches and the built-in browser); the GraphQL API still answers.
   All are .gda/.nss in the override folder, so they do not touch our .gfx.
+- Player's mod downloads in F:\dragon age\origins (checked 2026-11-25, none
+  installed yet): every archive, nested .dazip and ERF listed with 7-Zip and the
+  ERF reader of tools\listall.py (scratchpad script modscan.py). Proven: no mod
+  ships a .gfx/.swf, .dll, .asi, .exe or .ini, so our Flash agent, dinput8 slot
+  and KeyBindings.ini are untouched. Only overlap with our own override files:
+  Dain's Fixes "2. Tweaks\Random encounter frequency" (rand_forest/highway/plains
+  .gda) against our random_encounters_always folder: never install that module.
+  Readme facts: QUDAO Fixpack 3.5 has no language support (its readme: player
+  responses turn English in most of the game on other locales) and calls Auto
+  Loot (Nexus 28) incompatible (breaks Morrigan's quest); Dain's Fixes 5.0.4 has
+  its own autoloot (kills, containers), "Display received items" and "Helpful
+  party members" unlock/disarm modules as loose override files. Ser Gilmore NPC
+  3.1.1 is recruited in Lothering and needs a save from before that. Skip the
+  Fade replaces cir000ip_fade_pedistal.ncs, so it must be in place before the
+  Fade. Its own strings.tlk (description, no prompt text): the pedestal sends
+  the PC into each companion's nightmare in turn, then to the Sloth demon, and
+  grants the attribute points, codex entries and XP of the Fade. ncsplot.py on
+  the script: it reads the flags of plt_cir300pt_fade_<companion> for Wynne,
+  Alistair, dog, Leliana, Loghain, Morrigan, Oghren, Shale, Sten, Zevran (GUIDs
+  matched in an earlier session's extracted .plo files) and sets 24 other plot
+  flags (not matched, likely the codex). So the island maze, the forms and Niall
+  are skipped, the companion nightmares are not. Connor's Fade in Redcliffe is
+  another plot (arl300pt_fade) and is untouched. Ancient Elven Ruins carries its own creature_core.ncs and
+  placeable_core.ncs (clash with Dain's core and autoloot). Improved Atmosphere
+  shares 159 files with QUDAO. Gift guides (Madd 385, Awakening 882) are .uti with
+  inline English descriptions. Most dazips carry only _en-us talk tables, so
+  their own strings are English on Locale=ru-ru (HYPOTHESIS from the QUDAO
+  report; not seen in our game yet). The Rescue at Ishal plays in Ostagar (the
+  player is past it).
+- DAUpdater.exe (bin_ship) is a .NET program (imports only mscoree.dll). Proven
+  2026-11-25 by the player: NVDA reads it (tabs "Журнал" and "Установить", a
+  button to choose a .dazip, the standard Windows open dialog, "Installed"), and
+  the player installed a mod with it alone. It always installs a mod enabled and has no
+  uninstall; switching mods on and off is the game's DLC menu
+  (prccontentmanager.gfx), not yet tried with our reader. On this PC .dazip is
+  not associated with DAUpdater (assoc .dazip: none).
 - No script extender or hook framework exists: Nexus names with extender, hook,
   dll, loader give 0 results; web search finds none.
 
@@ -700,11 +1049,82 @@ Each decision with its reason, so it is not reopened by accident.
 - 2026-11-18 gifts are given with Enter on the gift in the inventory (the game's
   own GiftItem message), not through a separate key: the game itself ties the
   gift to the selected companion there.
+- 2026-11-25: random encounters stay at "always" (TriggerChance 100). The
+  player heard the cost (rare hard fights come early, Tegrin rarer; plot
+  events unaffected, see Proven facts, rand_*.gda) and chose to keep it.
+- 2026-11-25 key Shift+Enter: walk behind the selected enemy and attack (free in
+  KeyBindings.ini; the menu reader's Shift+Enter is only in the inventory).
+- 2026-11-25 keys Ctrl+Backspace (list) and Ctrl+1..9 (use): the game's plot
+  action buttons (Fade forms, allied armies).
 - 2026-11-16: the player said to install each new build of our mod without
   asking every time (deploy.ps1 only; new kinds of game-folder changes are still
   asked).
 
 ## Proven facts
+
+- Fade passages (game files 2026-11-25, proven in the game the same day): a mouse hole,
+  spirit door, Fade portal, stairs or jump door tagged X puts the party at the
+  waypoint tagged X of the same area (.are WaypointList), not at the object of the
+  other end. Proof: 04:39:23 mouse hole 26405 cir310wp_mouse_1_a at (8.2,-33.6) used
+  in mouse form (action 8), the hero then stood at (1.56,-33.52); waypoint
+  cir310wp_mouse_1_a is at (1.6,-33.5). The grid does not join the two ends (the far
+  end "не дойти" from each side). Golem doors and the flame doors are crossed in place.
+- Fade fire walls: the triggers cir300tr_firey_death (22 in the islands) are thin
+  polygons across passages (Darkspawn Invasion: (35.8,44.3)-(35.8,51.8)); the path grid
+  is open under them. Walking through without the fire form burns the party (floating
+  damage every second) and killed the hero: 04:34:42 route of 17 legs to the templar
+  spirit with its 2nd leg ending on (36.4,48.7), death 04:34:55; again 04:35:41.
+  cir340tr_fire_blocker is a 17 x 13 m room in the Templar's Nightmare.
+- Fade form names on the panel (core talk table 338179-338182): Голем, Дух,
+  Огненное создание, Мышь. Island names (single player talk table): Первозданная
+  Тень, Горящая Башня, Вторжение порождений тьмы, Маг на той стороне, Кошмарный сон
+  храмовника, Крепость Вейсхаупт, Святая святых; companions' pins "Кошмарный сон
+  <name>". Area.Name in the game: "Вейсхаупт", "Первозданная Тень", "Вторжение
+  порождений тьмы", "Горящая Башня" (log 2026-11-25). The Fade map offered on
+  2026-11-25 04:38 (mouse form only, Weisshaupt done): Вейсхаупт, Первозданная Тень,
+  Вторжение, Горящая Башня, Святая святых (закрыто), Кошмарный сон (закрыто); Mage
+  Asunder and the Templar's Nightmare pins hidden.
+
+- Path grid (Ghidra 2026-11-24, functions renamed in DragonAgeAccess.gpr; read live
+  from outside with games\dao\tools\pathmap.py, pathreach.py, objnear.py,
+  memdump.py, same evening, Circle Tower level 2):
+  - pathfinder singleton *(0xC4C0AC) (Pathfinder_CreateSingleton_C4C0AC 0xA454D0,
+    size 0xE4; the client app keeps &0xC4C0AC at +0x118). +0: std::map {?, head +4,
+    size +8}, node +0 left, +4 parent, +8 right, +0xC key, +0x10 holder; grid =
+    [holder] (0xA486A0 looks it up). Level 2 had two: key 0x5713 218 x 218 (the floor)
+    and key 0x5916 52 x 35.
+  - grid: +0 originX, +4 originY, +0x20 cols, +0x24 rows, +0x30 cell 0.5 m, +0x38
+    offset 0.25, +0x3C u8 cells, +0x40 s16 heights in 1/16 m.
+    PathMap_WorldToRow 0xA49410 / ToCol 0xA49440: (v - off - origin) / cell + 0.5,
+    truncated. PathMap_GetTerrain 0xA49070: cell & 0xF (9 outside the grid);
+    PathMap_GetOccupancy 0xA49240: bits 6-7; PathMap_CanStep 0xA455C0: from terrain
+    < 9 to terrain < 8 with PathMap_HeightDiff 0xA49320 <= 0.5 m. Terrain seen: 1 floor,
+    6 / 7 near objects and closed doors, 8 placeable footprint, 9 and 10 walls.
+  - Proven against the minimap and the .are: the picture of the grid matches the
+    tower ring; the locked door's centre cell is 8 with open cells beside it (the leak
+    the game planned through); the blood mage barriers' cells are 1 (not marked).
+  - Placed placeables write their footprint into the grid (0x7E60D0 calls 0xA490B0
+    over the object's width / length when a flag at [obj+0x129*4] is set).
+  - The game does not call PathMap_GetTerrain while the party stands still (a Frida
+    hook for 3 and 10 minutes saw 0 calls, nobody walked).
+- Placeable appearance: u16 at obj+0x4F0 = the catalogue Appearance (233 both
+  barriers, 93 the locked door, 94 a plain door, as in their .utp; 2026-11-24).
+  placeable_types.gda: 233 "Area Transition, Invisible, Small", BaseType 1 Door.
+- Placeable state (Ghidra 2026-11-25, 0x74C720 the action reader; 2da.erf tables):
+  state u16 at placeable +0x658, state controller at +0x654; 0xA3BAE0(state, i)
+  reads action i from the controller's rows (0x14 bytes each, actions at +4 and +0xA).
+  placeable_types.gda column StateController names the table. statecnt_door.gda:
+  0 Closed_Unlocked (actions 1 Open), 1 Closed_Locked (3 Unlock), 2 Open (2 Close),
+  3 Dead (none), 4 Open_2 (2), 5 Dead_2 (none). statecnt_areatransition.gda:
+  0 Unlocked (15), 1 Locked (3). Of the 55 door rows, 26 run on StateCnt_Door (all
+  "Door, ...", 217 Fence Gate, 251 Jail, 397 Portcullis, 476, 524), 27 on
+  StateCnt_AreaTransition (all "Area Transition, ...", incl. the invisible 159, 162,
+  233, 272), 471 on StateCnt_Static. The .are InitialState is this state number
+  (22348 locked: 1; 22302 at (-8.6,28.8): 5 Dead_2). The shambling door 22301 is
+  template genip_door_tev_lrg (appearance 94). HYPOTHESIS until a "nav doors" line
+  shows it: after its scene 22301 is in a Dead state (it left the scanner: not usable).
+- Object manager list from outside: node +0xC is a handle, the object is
+  [handle+0xC] (objnear.py).
 
 Each fact with how it was proven (file and line, log line, in-game test).
 
@@ -1180,7 +1600,27 @@ Each fact with how it was proven (file and line, log line, in-game test).
   tables rand_*.gda: ID, Label, TriggerChance (percent), Repeat, a plot
   name, plot flag, Area; values match the Nexus 4052 description
   (AXE_IN_STUMP 1, WILD_SYLVANS 20, WEREWOLF_1 30, SP_SUPERMETAL 2).
-  Whether a trip rolls an encounter at all is decided elsewhere (Nexus 4406). HYPOTHESIS
+  Who rolls them (2026-11-25, strings of sp_module_travel.ncs from
+  modules\single player\patch\patch003.erf in code order, plus the Nexus 5874
+  and 4406 descriptions): EVENT_TYPE_BEGIN_TRAVEL checks the plot events of
+  map_events_h first ("Plot transition - avoiding normal travel": dog, Zevran
+  ambush, Leliana's assassins, Archdemon dream, Crows, Landry, Loghain
+  cutscenes...) and only then "Random Encounter - avoiding normal travel".
+  WM_CheckRandomEncounter: terrain_types gives RandTable/RandChance, a trip
+  table (TripsCounterTable, WORLD_MAP_TRIPS_COUNT, EncounterChance; enc_trips_sp,
+  about 3 trips in 4 eligible, repeating every 20) decides whether this trip may
+  have one; then rows in table order: roll TriggerChance, reject a used
+  non-repeatable row (bitfield var), check TriggerCondPlot/TriggerPlotFlag/
+  TriggerFlagSet, CanRunForPRC; first row passing all wins. So with our 100 %
+  the first eligible row in table order always wins: nothing plot-gated is
+  missed (it fires at its first chance), rare and hard rows come early, and
+  Tegrin (repeatable, 10-35 %, listed mid-table) comes only when earlier rows
+  are used up. "Вероломный путь" = SP_LOTR ran900ar_sp_lotr (2 % in vanilla,
+  Nexus 4052 "Treacherous Path/Shades 2%"): it wiped the level 6 party
+  2026-11-24. The saves of 2026-11-25 (Hero Slot_2, AutoSave_1) hold
+  ran900 and ran270 (Twisted Path ambush), so both were entered and, being
+  non-repeatable, will not come again. Plot-event order is read from string
+  order, not a full disassembly.
   (Nexus 1613 description): combat_h halves the chance when more than two
   enemies surround the attacker, so 1.0 may still miss some deathblows.
 - Quest markers: the game's option "Сюжетные подсказки" (GameOptions.PlotAssist,
@@ -1397,6 +1837,51 @@ Added (deleting them returns the game to normal; nothing was replaced):
   STEALING_2 left as they were. Plot conditions untouched. Copies in
   tools\random_encounters_always\. Delete the folder to undo.
 
+- Skip the Fade 1.5 (Nexus 816), added 2026-11-25 DISABLED (player's choice:
+  play the Fade, switch it on only if stuck). Installed by hand the way
+  DAUpdater does (no window for the player): Contents of the .dazip copied to
+  ...\Dragon Age\AddIns\Skip_Fade\ (core\data\Skip_Fade_modcore.erf,
+  module\data\Skip_Fade_module.erf) and ...\packages\core\data\Skip_Fade_package.erf
+  (SHA-256 equal to the dazip's), and its Manifest AddInItem appended to
+  Settings\addins.xml with Enabled="0" and a Russian ru-ru title "Пропуск Тени"
+  and description. Switch on: Enabled="1" in that item (game closed) or the
+  game's DLC menu (prccontentmanager.gfx: checkbox EnableStatus_Checkbox and
+  button bu_Enable; NOT yet tried with our reader). Then load a save. Undo:
+  delete the AddInItem and the files. Backup before it: Documents\BioWare\
+  Dragon Age backup 2026-11-25 before mods (Characters, addins.xml).
+- Expanded Inventory 1.1 (jwv_expandinv, Nexus 23), installed 2026-11-25 02:18
+  by the player himself with DAUpdater (bin_ship\DAUpdater.exe) under NVDA:
+  AddIns\jwv_expandinv\ and packages\core\data\jwv_expandinv_package.erf, entry
+  in addins.xml Enabled="1". DAUpdater kept the Skip_Fade entry (still
+  Enabled="0", Russian title intact). Copy of addins.xml from just before:
+  backup folder above, addins.with-skipfade.xml.
+- 2026-11-25, player said "ставь" for the rest of the safe list (game closed):
+  - ...\override\dains_fixes\ (58 files, flat): Dain's Fixes 5.0.4 "0. Core"
+    without the .xls templates, plus QoL modules Autoloot kills, Autoloot
+    containers (placeable_core.ncs), Display received items (floaty text,
+    rcvitem_opts: colour 65280, 2.0 s), Helpful party members - unlock and -
+    disarm. Files shared by modules are byte-identical (engineevents_use.gda,
+    eventmanager_use.gda), checked before copying; no name clash with the rest
+    of override. Options in dfopts_*.gda are on (1). Only English text in them:
+    "Inventory Full" (autoloot_handler.ncs). Not installed: "1. Fixes", Tweaks
+    (Random encounter frequency would undo random_encounters_always), Cosmetic.
+    Undo: delete the folder.
+  - Summoning Portal (denl_partyportal) and Character Respec 1.6
+    (WRK_RESPEC_MOD), installed the DAUpdater way by Claude: Contents into
+    Documents\...\AddIns and packages\core\data, Manifest items appended to
+    addins.xml Enabled="1" (24 items now). Portal: item denl_portal added to the
+    inventory on module load (its name and description are inline English in
+    the .uti). Respec: a creature "Ворон" (wrk_respec_vendor_npc) spawned by
+    script in the party camp (next to the fallen tree), the King's Camp at
+    Ostagar, Flemeth's hut, Lothering, Redcliffe square, Denerim market, the
+    Dalish camp, the Circle docks and the Frostback pass; it gives one
+    wrk_potion_respec at a time; drinking asks a yes/no popup.
+  - ...\override\mods_ru\: Russian talk tables made by
+    games\dao\data\mods_ru\translate.py with games\dao\tools\tlkwrite.py (keeps
+    the source file's layout; round trip of all three tables proven equal):
+    denl_partyportal, wrk_respec_mod_c, wrk_respec_mod, each _ru-ru and
+    _ru-ru_f. HYPOTHESIS until seen in the game: the game finds addin talk
+    tables in override the way it finds ENPY's DLC ones.
 - Russian text, added 2026-11-20 (player approved), copies of the ENPY files in
   Documents\...\override\enpy: ...\Dragon Age Ultimate Edition\packages\core\data\
   talktables\core_ru-ru.tlk and core_ru-ru_f.tlk, packages\core_ep1\data\talktables\
@@ -1517,6 +2002,33 @@ What went wrong and how to avoid it.
   Steam overlay; the mod's "previous widget" key has the same conflict for the
   player); a key script must check the game window is in front before every key
   (an Escape that reached Claude's window stopped the session for 5 hours).
+- Autowalk stuck at a locked door (player's report 2026-11-24, Circle Tower level
+  2, cir210ar_tower_level_2, log 18:58-19:00): every walk out of the inner hall
+  (stairs up, Маг крови, Записка ученика, Сундук Ирвинга, a rage abomination)
+  ended beside the door at (-19.9, 6.2) and the party stood still ("Остановился",
+  order repeated). From the .are file: that door is genip_door_tev_lrg_r, Plot=1,
+  not Useable, PickLock 10000, InitialState 1 (a story door locked for good), so
+  the scanner never lists it. HYPOTHESIS: the game's path planner routes through
+  doors (it opens closed ones on the way) and so also through this locked one.
+  Doors of the level (RoomID1/RoomID2 of the .are): ring west/south 3298 has the
+  locked door to the inner hall, 22318 (-28.8,-8.5) open, 22300 (-21.9,20.6)
+  closed, 22327 (-7,-29.2) closed to Irving's room 9535; ring north/east 3297 has
+  22303 (28.8,9) open, 22301 shambling door (20.6,21.7) closed, 22302 (-8.6,28.8)
+  InitialState 5, not in the scanner. Stairs up: cir210ip_to_level_3 (5.2,-16.4),
+  arrival point (5.9,-24.4). Route (walkthrough gamerguides.com "second floor"
+  matched against the .are, 2026-11-24 late; not yet walked in our game): from
+  the inner hall (arrival (-3.1,8.1), Owain (-6,-8.6)) the ONLY way out is EAST,
+  where two cir210ip_barrier placeables stand at (25.1..26.3, 0.1); the
+  encounter trigger is at (20.6,-5.7) and the three blood mages at (40,-7) must
+  die to lift it. Then the ring in order: east (Bel's cache, Banastor scroll),
+  north-east shambling corpses, north Godwin's closet, north-west blood mages and
+  abomination, west, south-west toppled statue, south Irving's office, stairs up.
+  The scanner lists neither barrier, so the player had nothing to walk to and
+  every target routed through the locked west door.
+- "Путь закрыт" can come with no movement at all (log 2026-11-24 20:42-20:43:
+  "Иду" then "Путь закрыт" 3.5 s later, the hero already beside the locked door):
+  the message is right that the way is shut but hides that the real exit is
+  elsewhere.
 
 ## Backlog (not urgent)
 
@@ -1861,3 +2373,43 @@ One line per in-game test: date, what was tested, result.
   to the Circle Tower was blocked by the "Вероломный путь" ambush (4 wipes). Story
   left as before Томас in Redcliffe (QuickSave at camp 09:21; AutoSave_2 09:10 is
   after the talk with банн Теган, made while testing).
+- 2026-11-24 20:37-20:43 (player, Fixes v12 + doors + quest guide, Circle Tower
+  level 2 from level 1): guide picked cir210ar and listed "Третий этаж"; the hero
+  stood at about (-17,8) beside the locked west door 22348, and nine walks (corpse,
+  statue, diary, door 22300, shelf, scrolls, blood mage, rage abomination, stairs
+  up) all ended "Путь закрыт" at that door. Doors-on-the-way works as built; the
+  missing piece is the east barrier (not in the scanner). Player: "не понятно
+  куда идти".
+- 2026-11-24 22:12-22:37 (player, Navigation v1, Circle Tower level 2): routes
+  worked: Owain 15 m (3 legs, arrived), the shambling door 22301 by the east way
+  43.5 m (6 legs, arrived 2.5 m; a fight followed), Godwin's closet 14 m (arrived,
+  talk), four Ctrl+End "неизведанное место" walks, all arrived. Then "where next:
+  none; no frontier", and every target outside (Записка ученика, door 22300, Маг
+  крови, the open door 22303 at 12 m) "unreachable", border blocker 22301: the
+  door had left the scanner (not usable) after its scene, and the nav kept it shut
+  although the party had walked through it. Offline test without it from (34,24.3):
+  the north-west blood mage 58 m, Записка ученика 59 m, door 22303 30 m. Player:
+  "дальше опять нас никуда не пускает". Fix: DoorBroken (2026-11-25).
+- 2026-11-25 04:02-04:45 (player, Fade, log read by Claude 13:15): DLC menu: names
+  read, states missing (fixed, Stages, Fade map and DLC menu). Fade: Weisshaupt done,
+  Raw Fade (Niall, mouse form), then Darkspawn Invasion: walks to the templar spirit
+  through a fire wall killed the hero twice (Proven facts, Fade fire walls); mouse
+  holes used by hand; moved to the Burning Tower (hole proven, essence taken), died
+  again 04:45. Player: names in DLC menu but no state; asked for a full step-by-step
+  Fade guide (Fade guide v1).
+- 2026-11-25 14:05-14:07 (player, Fade guide v1, Burning Tower): guide line and the
+  walk to the mouse hole worked; two deaths from melee attacks into fire (Stages, Fade
+  guide v1). Then on the death screen, right after moving to "Загрузить игру", one
+  piece of mod work in the DeathScreen movie ran 24.3 s (perf line 14:07:06: mod 24576
+  ms, game advance 13 ms); no press was logged, the player closed the game (orderly
+  shutdown in DragonAge_1.log). Cause unknown; a watchdog now logs the agent call
+  running when mod work passes 3 s (games\dao\src\gfx.cpp, line "watchdog: ...").
+- 2026-11-25 14:19-14:24 (player, Fade v1.1): Burning Tower fire form gained with the
+  guide, then the Darkspawn Invasion through fire in the fire form; no death into fire,
+  no stall (Stages, Fade guide v1). Player: "стало сильно лучше"; asked for every
+  reward (Rewards v1.2).
+- 2026-11-25 15:33-17:37 (player, Fade v1.2-v1.3, log read by Claude ~18:00): Darkspawn
+  Invasion ogre boss, Burning Tower (Рагос), Mage Asunder (Славрен) reached through golem
+  doors, mouse holes and stairs by Ctrl+End; essences taken. Templar's Nightmare: the guide
+  said "Сейчас не дойти: Веревил. Путь перекрывает: дверь" from the first second (Stages,
+  Fade guide v1, Templar's Nightmare v1.4). Player: "гид отказался работать".

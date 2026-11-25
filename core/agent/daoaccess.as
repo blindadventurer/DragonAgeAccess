@@ -648,6 +648,35 @@ A.Line = function(c, kind) {
             if (c.m_nIndex == WM.m_nActiveQuestIndex) value += (value == "" ? "" : ", ") + "цель задания";
         }
     }
+    // Fade map pins (fademap.gfx SharedLibrary.FadeMapPinIcon, its Button_mc is the
+    // listed clip): the island's name is shown only under the mouse (PinName_mc),
+    // so every pin read "без подписи" (player 2026-11-25). States 1 hidden, 2 active,
+    // 3 grayed out, 4 unlockable, 5 complete; PinClicked travels on 2 and 5.
+    var fp = c._parent;
+    if (c.m_sPinToken == undefined && fp != undefined && typeof(fp.m_sPinToken) == "string" &&
+        fp.m_nState != undefined && _global.FadeMap != undefined) {
+        var fs = Number(fp.m_nState);
+        if (fs == 1) return "";
+        if (fp.m_sName != undefined && fp.m_sName != "") label = A.StripTags(fp.m_sName);
+        if (fs == 2) value = "можно перейти";
+        else if (fs == 5) value = "пройдено, можно перейти";
+        else if (fs == 3) value = "закрыто";
+        else if (fs == 4) value = "пока не открыто";
+        if (_global.FadeMap.nPlayerLocationIndex != null && Number(_global.FadeMap.nPlayerLocationIndex) == Number(fp.m_nIndex))
+            value += (value == "" ? "" : ", ") + "вы здесь";
+    }
+    // Installed content rows (prccontentmanager.gfx StatusListEntry): the row's
+    // first text is its status word, so every row read "Включено" without the
+    // name (player 2026-11-25). Name and status from the game's own list.
+    if (typeof(c.GetDynamicIndex) == "function" && c.nUniqueId != undefined && c.EnableStatusButton_mc != undefined) {
+        var ci = c.GetDynamicIndex();
+        var ct = "ContentManager.PRCInstalledContentList." + ci;
+        var cn2 = A.StripTags(A.Val(ct + ".Name"));
+        if (cn2 != "") label = cn2;
+        value = (Number(A.Val(ct + ".Status")) != 0) ? "включено" : "выключено";
+        if (Number(A.Val(ct + ".MeetsRequirements")) == 0) value += ", не хватает требований";
+        kind = "entry";
+    }
     var p = A.UnscrolledPos(c);
     if (p == undefined) {
         p = new Object();
@@ -1018,6 +1047,16 @@ A.Press = function(path) {
     // (open its group) or, for a plain entry such as "НАЧАТЬ ИГРУ", call its
     // OnSelected (CharGen_Stage2.FinalizeConfirmAppearance). SimulateButtonPush
     // does nothing there, the button not being sticky.
+    // Installed content row: Enter switches the add-in on or off with the same
+    // messages its checkbox sends (StatusCheckbox: AddInEnable / AddInDisable).
+    if (typeof(c.GetDynamicIndex) == "function" && c.nUniqueId != undefined && c.EnableStatusButton_mc != undefined) {
+        var di = c.GetDynamicIndex();
+        var dt = "ContentManager.PRCInstalledContentList." + di;
+        if (Number(A.Val(dt + ".MeetsRequirements")) == 0) return "disabled";
+        var on = Number(A.Val(dt + ".Status")) != 0;
+        _global.ExternalCommands.SendMessageArgs(on ? "PRCContentManager.AddInDisable" : "PRCContentManager.AddInEnable", di);
+        return "addin	" + A.StripTags(A.Val(dt + ".Name")) + "	" + (on ? "выключено" : "включено");
+    }
     if (A.IsAccordion(c)) {
         if (!c.m_mcElementContainer.IsEnabled()) return "disabled";
         c.onPressHitArea();
@@ -1322,6 +1361,43 @@ A.Quests = function() {
     return out;
 };
 
+// Plot actions (armycontrol.gfx ArmyControl / ArmyStickyButton, FFDec 2026-11-25):
+// the HUD buttons the game shows for the Fade forms (ArmyControl.ActionSet 2) and
+// for calling the allied armies (1). Each button N reads ArmyControl.Armies.N:
+// ArmyId (row of plotactiondefines, 2DA table 142; 0 = no button), State (1
+// enabled, 2 disabled, 3 active); its name is the table's NameStrRef column (hash
+// 846460685). A click sends "ArmyControl.UsePlotAction N". First line: action set
+// and ArmyControl.Enabled; then one line per button: index, name, state.
+A.Get2DA = function(table, row, col) {
+    var EC = _global.ExternalCommands;
+    if (typeof(EC.Get2DAValue) == "function") return String(EC.Get2DAValue(table, row, col));
+    _root.fsc_retval = "";
+    fscommand("Get2DAValue", table + " " + row + " " + col);
+    return String(_root.fsc_retval);
+};
+A.PlotActions = function() {
+    var EC = _global.ExternalCommands;
+    if (EC == undefined) return "";
+    var out = A.Val("ArmyControl.ActionSet") + "\t" + A.Val("ArmyControl.Enabled") + "\n";
+    var n = Number(EC.GetNumMembers("ArmyControl.Armies"));
+    var i = 0;
+    var id;
+    var name;
+    while (i < n) {
+        id = Number(A.Val("ArmyControl.Armies." + i + ".ArmyId"));
+        if (id > 0) {
+            name = A.Tlk(Number(A.Get2DA(142, id, 846460685)));
+            out += i + "\t" + name + "\t" + A.Val("ArmyControl.Armies." + i + ".State") + "\n";
+        }
+        i++;
+    }
+    return out;
+};
+A.UsePlotAction = function(i) {
+    _global.ExternalCommands.SendMessageArgs("ArmyControl.UsePlotAction", Number(i));
+    return "ok";
+};
+
 // Combat state in one call: game mode (GameModeController.CurrentGameMode, 1 =
 // combat, GUISystem.GM_COMBAT), the leader's health (Attributes.7 Current/Total,
 // as portraits.gfx and inventory.gfx read it), the leader's CombatTarget, and the
@@ -1338,7 +1414,7 @@ A.Combat = function(id) {
     return A.Val("GameModeController.CurrentGameMode") + "\t" + A.Val(me + ".Attributes.7.Current") + "\t" +
         A.Val(me + ".Attributes.7.Total") + "\t" + ct + "\t" +
         A.Val(t + ".Attributes.7.Current") + "\t" + A.Val(t + ".Attributes.7.Total") + "\t" +
-        A.Val("Client.Paused");
+        A.Val("Client.Paused") + "\t" + A.Val(t + ".WorldOrientationY");
 };
 
 // Items the party just got (an items alert, Type 3, carries no names): the

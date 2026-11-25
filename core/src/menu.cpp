@@ -722,6 +722,9 @@ std::wstring Describe(const MovieState& st, size_t idx) {
             if (i == idx) pos = n;
         }
         if (it.value == L"1") s += L", выбрано";
+        // An entry whose agent line carries its own state word (installed content:
+        // "включено" / "выключено") rather than the 1 / 0 of a selectable row.
+        else if (!it.value.empty() && it.value != L"0") s += L", " + it.value;
         s += L", " + std::to_wstring(pos) + L" из " + std::to_wstring(n);
     }
     if (!it.enabled) s += L", недоступно";
@@ -1356,6 +1359,18 @@ void AnnounceScreen(void* movie, const MovieState& st, const wchar_t* why) {
         std::wstring sec = SectionOf(st, st.items[first]);
         if (sec != L"Прочее") Speak(sec, spoken++ == 0);
     }
+    // Origins' Fade map: the guide's island first (scanner.cpp FadeMapAdvice).
+    if (st.file == L"FadeMap") {
+        std::vector<std::wstring> pins;
+        for (const Item& it : st.items) pins.push_back(it.label);
+        std::wstring pin, advice = FadeMapAdvice(pins, &pin);
+        if (!advice.empty()) {
+            LogLine(L"fade map advice: " + advice);
+            Speak(advice, spoken++ == 0);
+            for (size_t i = 0; i < st.items.size() && !pin.empty(); ++i)
+                if (st.items[i].label.compare(0, pin.size(), pin) == 0) { first = i; break; }
+        }
+    }
     MoveTo(movie, st, first, why, spoken == 0);
     static bool s_hinted = false;  // once per game session
     if (sections && !s_hinted) {
@@ -1842,6 +1857,15 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
             } else if (r == L"gift-hero") {
                 Speak(L"Подарок отдают спутнику. Выберите его в разделе Персонаж кнопкой Следующий, затем Enter на подарке",
                       true);
+            } else if (r.compare(0, 6, L"addin\t") == 0) {
+                // Installed content (DLC menu): "addin\t<name>\t<new state>".
+                auto f = std::vector<std::wstring>();
+                size_t a = 6, b;
+                while ((b = r.find(L'\t', a)) != std::wstring::npos) { f.push_back(r.substr(a, b - a)); a = b + 1; }
+                f.push_back(r.substr(a));
+                Speak((f.size() > 1 ? f[0] + L": " + f[1] : f[0]), true);
+            } else if (r == L"disabled") {
+                Speak(L"Недоступно", true);
             }
             SnapshotTexts(st, now);
             st.lastScan = 0;

@@ -13,8 +13,15 @@ games\da2\NOTEBOOK.md (Dragon Age II).
   core\src\... or games\<game>\tools\... now).
 - Layout:
   - core\src: main (probe, crash filter, memory line), log, speech (Prism), menu
-    reader, scanner (with walking, quests, combat, quickbar, party), the shared
-    interfaces objects.h and move.h.
+    reader, nav (routes on the game's path grid), the scanner, the shared interfaces
+    objects.h, move.h and nav.h. The scanner is split by topic since 2026-11-25 (all in
+    namespace scan, shared types, constants, extern globals and prototypes in
+    scan_internal.h): scanner.cpp (entries, categories, speech, "where next", the key
+    handling ScannerTick, F10 dump), scan_walk.cpp, scan_quests.cpp (journal and quest
+    guide), scan_combat.cpp, scan_party.cpp (quickbar, party, plot actions, approval),
+    scan_fade.cpp (Origins' Fade guide). A new function used in two files gets its
+    prototype in scan_internal.h; a new global is defined in its topic file and declared
+    extern there.
   - core\agent\daoaccess.as: the Flash agent (AS2), the same for both games; its
     global is still called DAOAccess in both.
   - core\installer: setup.cpp and build_setup.ps1 (the installer).
@@ -38,6 +45,66 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-25 ~19:30 (player: "составь план наиболее эффективной реализации и запускай
+  большую работу", testing later): built for both games and deployed to both (both
+  closed), NOT tested in either game, NOT committed. Done (Improvement plan below):
+  - stage 1 refactor: scanner.cpp split into six files + scan_internal.h by a script
+    (scratchpad split_scanner.py): no code line changed except default arguments
+    moved to the prototypes; a line-by-line multiset check of old vs new showed only
+    those and the new declarations; both games build.
+  - stage 2 Dragon Age II navigation: games\da2\src\navgrid.cpp reads the proven grid;
+    EnumObjects reads the engine object list (the id walk is the fallback; the first
+    three lists are compared with the walk in the log); doors have no broken state
+    there (DoorBroken stays false, proven from its tables).
+  - stage 4 part: Awakening in quests.txt (games\dao\NOTEBOOK.md Stages, Quest navigator).
+  Test plan, Origins: the Templar's Nightmare (Fade v1.4), then any normal walk with End
+  and Ctrl+End, Delete in a quest area, one fight (the split touched every feature);
+  in Awakening (if a save is there): Delete and Задания list "по заданию «...»".
+  Dragon Age II: load a save, PageDown list as before, End walks (log "nav: route N
+  legs"), Ctrl+End "куда дальше", the log lines "objects: engine object list on" and
+  "objects: list N ids, M read ...; walk K ..." with M close to K.
+
+- 2026-11-25 evening (player: Ghidra analysis of both games, a full audit, a plan to
+  fix and extend; the Templar's Nightmare guide failed; can navigation and the quest
+  guide cover both games and their DLC): Templar's Nightmare fix v1.4 in nav.h / nav.cpp
+  / scanner.cpp, built for both games, deployed to Origins, NOT tested
+  (games\dao\NOTEBOOK.md Stages, Fade guide v1). Dragon Age II: NavPlan has a new
+  optional argument only; no behaviour change there. The plan is under "Improvement
+  plan (2026-11-25)" below; the player has not chosen the order yet.
+
+- 2026-11-25 ~13:40 (player in the Fade, Origins): Fade guide v1 and the DLC menu
+  state fix built for both games, deployed to Origins ~13:45 (player OK), NOT tested, NOT committed (games\dao\NOTEBOOK.md
+  Stages, Fade guide v1; Fade map and DLC menu). Shared parts: menu.cpp says an
+  "entry" value other than 1 / 0; nav.cpp NavSetExtra / NavPlan (unused without data);
+  scanner.cpp Fade guide (off without fade.txt). In Dragon Age II check: the log says
+  "fade: no fade.txt, Fade guide off" once, Delete and Ctrl+End behave as before,
+  list rows still say ", выбрано" where they did.
+  14:30: Fade fix v1.1 (no melee into fire) and an Origins-only watchdog in
+  games\dao\src\gfx.cpp (logs the mod call running over 3 s), after a 24 s freeze on
+  the death screen (games\dao\NOTEBOOK.md Test log). Deployed to Origins ~14:35,
+  tested 14:19-14:24 (worked). ~15:00: Fade rewards v1.2 (all 21 essences), built for
+  both games, deployed to Origins, NOT tested.
+- 2026-11-24 late (player: "пройти всю игру сканером и автоходом", no manual walking;
+  chose the game's own path grid): Navigation v1 built for both games, deployed to
+  Origins only (~22:10), tested 22:12-22:37 (good up to Godwin's closet, then shut in
+  by a broken door it counted as shut); fix v1.1 (DoorBroken) built for both games
+  2026-11-25, deployed to Origins 01:04, NOT tested (games\dao\NOTEBOOK.md Stages, Navigation v1;
+  Proven facts, Path grid and Placeable state).
+  New shared files core\src\nav.h / nav.cpp, per game navgrid.cpp; objects.h gains
+  RawObject.appearance, DoorHalfWidth and DoorBroken. Dragon Age II: ReadNavGrid,
+  DoorHalfWidth and DoorBroken are stubs, so its walking must behave exactly as before; check that
+  End still walks, no ", не дойти" ever appears, Ctrl+End says "новых целей
+  поблизости нет" or walks to an exit by straight distance.
+- 2026-11-24 evening (player in the Circle Tower, Origins): shared scanner.cpp
+  changes built for both games, deployed to Origins ~20:10 (Dragon Age II not
+  deployed), NOT committed: autowalk opens a closed door it stopped at
+  and says "Путь закрыт" at a locked one; Задания lists "особое, <name>" for objects
+  and people with the area's own tag; the quest guide (Origins only: index
+  games\dao\data\quests.txt from the game files, people who move a quest on and
+  the exit towards its next area, "Дальше:" after Delete) (games\dao\NOTEBOOK.md
+  Stages, Doors on the way, Quest navigator). In Dragon Age II check: no false
+  "Путь закрыт" at stops, what "особое" lists (its tags are unproven for this
+  rule), "guide: no quests.txt" and nothing else from the guide.
 - 2026-11-24 (player asleep, gave Claude the game; Origins Fixes v12, agent v42,
   games\dao\NOTEBOOK.md Stages): shared changes built for both games, deployed to
   Origins only, NOT committed. Shared parts to check in Dragon Age II too: a line
@@ -256,6 +323,76 @@ games\da2\NOTEBOOK.md (Dragon Age II).
   tools (injected DLL, Prism, Ghidra, Frida, SafetyHook) and, for games with
   Scaleform GFx AS2 menus, the Flash agent idea; game code does not.
 
+## Improvement plan (2026-11-25, offered to the player, order not chosen)
+
+Facts found for it (each with how it was proven):
+- Origins script command table: ScriptVM_RegisterCommand 0x64DD40 (id, handler,
+  "COMMAND_<NAME>"), called in a row from about 0x678Dxx (Ghidra 2026-11-25, renamed).
+  Every script command of the game maps to its C handler here: the game's own API.
+- The whole table: games\dao\tools\cmdtable.py reads the 577 registrations from the
+  unpacked exe into games\dao\work\commands.txt (id, handler, name; 2026-11-25). The
+  handlers take their arguments from the script VM stack: VMStack_PopInt 0xA2F3C0,
+  VMStack_PopString 0xA2F4C0, VMStack_PushInt 0xA2D650 (stack object in ECX: count +0,
+  types +0x1744 (3 int, 5 string), values +0x1748). Idea "script bridge": push our
+  arguments, call a handler on the game thread, pop the result, giving the mod the
+  game's own GetObjectByTag, GetObjectsInArea, IsLocationSafe, GetPartyPlotFlag, GetArea
+  ... HYPOTHESIS; first capture one real call with Frida (the VM and handler `this`).
+- Live plot flags: COMMAND_GETPARTYPLOTFLAG id 0x294 -> handler 0x660200
+  (ScriptCmd_GetSetPartyPlotFlag_294) -> PartyPlots_GetFlag_guid_flag 0x75EA60
+  (plot GUID string, flag, bool, ...) on the party object's +0x210. HYPOTHESIS until a
+  live Frida call reads a known flag. Would give the quest guide "step already done".
+- Awakening (addins\dao_prc_ep_1) designerplots / designerdialogs / designerscripts
+  .erf are plain ERF V2.0 (header read 2026-11-25): questindex.py can index it as is.
+  The paid Origins DLC folders hold ERF V2.2 (encrypted, decision 2026-11-25 stands:
+  no decryption); ERF_OpenArchive_V22 0x4D03D0 is where the game opens them.
+- Dragon Age II: designer*.erf of modules\campaign_base are ERF V3.0 with flags
+  0x20000000 (compressed, not encrypted; designerscripts 0): readable with erf3.py.
+  The exe holds "MapSearchEnvironment" (same pathfinder family as Origins); .text is
+  encrypted on disk, so Ghidra needs a dump of the running game first. Steamless
+  handles only Valve's SteamStub, not EA's wrapper, and Dragon Age II is not sold on GOG
+  (only a GOG wishlist page, web search 2026-11-25). Tool ready: pe-sieve 0.4.1.1
+  (C:\tools\pe-sieve\pe-sieve32.exe, GitHub hasherezade/pe-sieve, SHA-256
+  ee684b34...bd59) dumps a running module with its imports rebuilt; run it from
+  PowerShell, not Git Bash (Git Bash turns /pid into a path).
+- Path grids (Origins): the grid map key is a byte-sized area key taken from the
+  position struct (+0x20) (0xA46870 and 13 more callers of 0xA486A0). ReadNavGrid picks
+  a grid by position only, so a grid left from the previous area could be chosen.
+  HYPOTHESIS, not seen failing.
+
+- Dragon Age II, proven 2026-11-25 evening (games\da2\NOTEBOOK.md, Proven facts): path
+  grid layout and where the game keeps it, the engine object list, the script command
+  array (639 ids, no names). Its Ghidra program /DragonAge2.dump.exe-38f3bc was still
+  in its first analysis when the plan was written.
+
+Code audit (2026-11-25, sizes and structure read, not a line-by-line review):
+- core\src\scanner.cpp 4 100 lines, about 70 globals: scanner, walking, quests, quest
+  guide, combat, quickbar, party, plot actions, Fade guide, "where next" and the key
+  handling in one file. Hard to change one part safely; the Fade code alone calls
+  EnumObjects 6 times per Ctrl+End (cheap now: 0 ms with the engine list).
+- core\src\menu.cpp 2 060 lines (menu reader, sections, typing, party chooser);
+  core\agent\daoaccess.as 1 750 lines (AS2, both games).
+- games\<game>\src\objects.cpp: the same functions twice with other addresses (fine by
+  the project rule), but Dragon Age II still walks ids where Origins reads the list.
+- Shared code is built for both games but only Origins gets tested; Dragon Age II has
+  not been played since 2026-11-20 (many "check in Dragon Age II" items in Status).
+- Pitfall met again: windows.h macros near / far (renamed to closest).
+
+Plan, in stages; each ends with one test run by the player (Status names what to check):
+0. Origins, now: test the Templar's Nightmare fix (v1.4), then finish the Fade.
+1. Refactor without behaviour change: DONE 2026-11-25 (split by topic, Status). Left:
+   one object snapshot per tick shared by the topics; nav picks the grid by the area key.
+2. Dragon Age II navigation: DONE 2026-11-25 except door widths (appearance offset of
+   its placeables unknown; door words in tags and names stand in, half width 1.6 m).
+   Waits for the in-game test.
+3. Script bridge (Origins first): one Frida capture of a real GetPartyPlotFlag call, then
+   the mod calls engine commands itself on the game thread; the quest guide drops steps
+   already done and names the next one. Then Dragon Age II with its own ids.
+4. Quest guide coverage: Awakening (plain files, questindex.py; DONE 2026-11-25); Dragon Age II
+   campaign_base (compressed ERF V3, erf3.py; check its .plo / .dlg format); Origins
+   paid DLC and Dragon Age II DLC from the journal, markers and live flags only.
+5. Backlog and polish (games\dao\NOTEBOOK.md Backlog: tooltips run together, the
+   achievement popup, Shift+Tab and the Steam overlay, camp double exits, floaty queue).
+
 ## Puzzle plan (idea, 2026-11-20, not started)
 
 The player worries that puzzles could stop a blind playthrough. Where they are:
@@ -281,6 +418,8 @@ player (the question was left open):
 
 ## Decisions
 
+- 2026-11-25 (player: "всегда когда игра закрыта ставь новые сборки сам"): a new build
+  is deployed to the game without asking whenever the game is not running.
 - 2026-11-19 (player, on a friend's advice): one project and one repository for both
   games with a shared core, instead of two parallel projects. Reason: about 90% of
   the code was the same (log, speech, installer identical; main, scanner, agent a few
@@ -449,6 +588,10 @@ player (the question was left open):
 
 - Bash heredocs here lose backslashes inside Python string literals; write such
   scripts to a file with the Write tool and run them from there.
+- Python string literals with Windows paths: "\f" in "data\fade.txt" became a form
+  feed (0x0C) in deploy.ps1 and make_release.ps1 (2026-11-25, caught by grep). Use raw
+  strings or the Edit tool for paths. "python3" here is the Microsoft Store stub (prints
+  "Python", runs nothing): use "python".
 - python -I ignores PYTHONIOENCODING and the user site-packages (capstone is
   installed there): use python -I -X utf8 for logs with Russian text, plain python
   for capstone scripts. Never name a scratch script like a standard module (dis.py

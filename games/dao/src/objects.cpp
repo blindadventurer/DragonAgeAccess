@@ -107,6 +107,10 @@ bool ReadOne(unsigned id, RawObject* r) {
         void* plc = ((SlotFn)ovt[9])(obj);
         if (plc) {  // placeable
             r->usable = b[0x42C] != 0;
+            // Catalogue Appearance (u16 +0x4F0): 233 on both blood mage barriers,
+            // 93 on the locked door, 94 on a plain door, as in their .utp files
+            // (Circle Tower level 2, read from outside 2026-11-24).
+            r->appearance = *(const unsigned short*)(b + 0x4F0);
             // The placeable's two actions in its current state (CCPlaceable vtable
             // slot 0x100 = 0x74C720 with 0 and 1, as the cursor code 0x70CBFB asks):
             // placeable_interactions.gda ids, 1 Open, 3 Unlock, 5 Use, 10 Dialog,
@@ -760,3 +764,41 @@ std::vector<ReceivedItem> TakeReceivedItems(unsigned maxAgeMs) {
 // file), so the shared scanner never needs to calibrate (objects.h).
 bool CalibratePos(unsigned, double, double) { return true; }
 int PosOffset() { return 0x120; }
+
+// Rows of placeable_types.gda (packages\core\data\2da.erf, read 2026-11-24) whose
+// BaseType is 1 Door, with a half width from the row's label: Small 1.2 m, Double /
+// Wide / Gate / Portcullis 2.2 m, others 1.6 m. "Portcullis (no collision)" is left
+// out. Rows added by DLC tables are not here (they fall back to the door words of the
+// shared navigation). Example: 233 "Area Transition, Invisible, Small" is the Circle
+// Tower blood mage barrier (cir210ip_barrier, not usable, Plot).
+float DoorHalfWidth(const RawObject& o) {
+    static const struct { unsigned short id; float half; } kDoors[] = {
+        {1, 1.2f},   {4, 1.2f},   {6, 1.6f},   {7, 1.6f},   {17, 2.2f},  {76, 1.6f},  {77, 2.2f},  {79, 2.2f},
+        {80, 2.2f},  {81, 2.2f},  {82, 2.2f},  {83, 2.2f},  {84, 2.2f},  {85, 2.2f},  {86, 1.6f},  {87, 1.6f},
+        {88, 1.6f},  {89, 1.6f},  {90, 1.6f},  {91, 1.6f},  {92, 2.2f},  {93, 1.6f},  {94, 1.6f},  {95, 1.6f},
+        {96, 2.2f},  {97, 1.6f},  {98, 1.6f},  {99, 1.6f},  {100, 2.2f}, {101, 2.2f}, {102, 1.6f}, {103, 2.2f},
+        {159, 2.2f}, {162, 2.2f}, {214, 2.2f}, {215, 1.6f}, {216, 1.2f}, {217, 2.2f}, {222, 2.2f}, {224, 2.2f},
+        {225, 1.6f}, {233, 1.2f}, {251, 1.6f}, {272, 1.6f}, {320, 1.6f}, {321, 1.6f}, {375, 1.6f}, {397, 2.2f},
+        {457, 1.6f}, {471, 1.6f}, {473, 1.2f}, {476, 1.6f}, {516, 1.2f}, {524, 1.6f}};
+    if (o.cls != "CCPlaceable" || !o.appearance) return 0.0f;
+    for (const auto& d : kDoors)
+        if (d.id == o.appearance) return d.half;
+    return 0.0f;
+}
+
+// A door broken open: its appearance runs on StateCnt_Door (placeable_types.gda column
+// StateController) and its state gives no action. statecnt_door.gda (2da.erf): 0
+// Closed_Unlocked (action 1 Open), 1 Closed_Locked (3 Unlock), 2 Open and 4 Open_2
+// (2 Close), 3 Dead and 5 Dead_2 (none). The action reader 0x74C720 takes the state
+// u16 at placeable +0x658 through the controller at +0x654. Invisible barriers
+// (233 and kin) run on StateCnt_AreaTransition, so a barrier with no action stays shut.
+// Circle Tower level 2: the shambling door 22301 left the scanner after its scene and
+// the party walked through it (2026-11-24 22:13).
+bool DoorBroken(const RawObject& o) {
+    static const unsigned short kDoorCtrl[] = {1,  4,  6,  7,  17, 79, 80,  81,  82,  83,  84,  85,  86,
+                                               87, 88, 89, 90, 93, 94, 217, 251, 320, 321, 397, 476, 524};
+    if (o.cls != "CCPlaceable" || o.act0 || o.act1) return false;
+    for (unsigned short id : kDoorCtrl)
+        if (id == o.appearance) return true;
+    return false;
+}
