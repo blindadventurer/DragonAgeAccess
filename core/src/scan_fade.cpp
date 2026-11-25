@@ -289,10 +289,14 @@ std::vector<NavPassage> FadePassages(const std::wstring& area, std::vector<std::
         p.id = o.id;
         p.at = {o.x, o.y};
         if (dit != g_fd.dest.end() && dit->second.count(t)) {
-            if (!o.usable) continue;
             p.jump = true;
             p.to = dit->second[t].to;
             p.need = dit->second[t].need;
+            // A passage that needs a form counts even when the game marks it unusable:
+            // the spirit portal (template Useable 0) is only usable in that form
+            // (Templar's Nightmare 2026-11-26: the portal 30523 to the third hub was
+            // dropped here, so no plan reached the pride demon).
+            if (!o.usable && !p.need) continue;
             // A landing inside a fire wall (Templar's Nightmare: the portal to the fourth
             // hub, cir340wp_jump_5, lands in the burning corridor): wear fire to use it.
             auto lw = g_fd.walls.find(area);
@@ -312,7 +316,8 @@ std::vector<NavPassage> FadePassages(const std::wstring& area, std::vector<std::
             continue;
         }
         out.push_back(p);
-        if (names) names->push_back(o.name);
+        // An unusable spirit door has no name until the spirit form is worn.
+        if (names) names->push_back(o.name.empty() && p.need == FormBit(L"spirit") ? std::wstring(L"Дверь для духов") : o.name);
     }
     auto wit = g_fd.walls.find(area);
     if (wit != g_fd.walls.end())
@@ -579,7 +584,7 @@ void FadeTick(void* movie, DWORD now) {
                     const FadeGoal& g = g_fd.goals[gi];
                     std::wstring ga = GoalArea(g);
                     Speak(L"Тень, новая цель: " + (ga == g_fadeArea ? std::wstring(L"здесь. ") : L"остров «" + IslandName(ga) + L"». ") +
-                              g.text + L" Подробнее: Delete, идти: Ctrl+End.",
+                              g.text + L" Подробнее и идти: Задания, Enter.",
                           false);
                 }
             }
@@ -595,7 +600,7 @@ void FadeTick(void* movie, DWORD now) {
         if (active == FormBit(L"mouse"))
             for (size_t i = 0; i < acts.size() && i < 9; ++i)
                 if (acts[i].state == 3) form = L" Вы в облике мыши, снять: Ctrl+" + std::to_wstring(i + 1) + L".";
-        Speak(L"Бой." + form + L" Путь продолжу по Ctrl+End после боя", false);
+        Speak(L"Бой." + form + L" После боя путь продолжу: Задания, Enter", false);
         return;
     }
     Player p;
@@ -680,7 +685,7 @@ void FadeTick(void* movie, DWORD now) {
         ObserveRewards();
         if (!g_fadeTaken.count(g_fr.rewardKey)) {
             LogLine(L"fade reward still there after use: " + g_fr.rewardKey);
-            Speak(L"Эссенция не взялась: " + g_fr.goal.name + L". Попробуйте Ctrl+End ещё раз", false);
+            Speak(L"Эссенция не взялась: " + g_fr.goal.name + L". Попробуйте ещё раз: Задания, Enter", false);
         } else {
             Speak(L"Взято: " + g_fr.goal.name + L". Эссенций осталось в Тени: " + std::to_wstring(RewardsLeft(L"")), false);
         }
@@ -758,7 +763,7 @@ std::wstring FadeLine(void* movie, const Player& p, Entry* target, bool* useTarg
     } else if (garea == g_fadeArea) {
         if (!FindTagged(g.tag, t)) {
             if (target) *target = Entry();
-            return s + L"Цель: " + g.text + L" Цели пока не видно: исследуйте остров, Ctrl+End.";
+            return s + L"Цель: " + g.text + L" Цели пока не видно: исследуйте остров.";
         }
         s += L"Цель: " + g.text + L" " + t.name;
     } else {
@@ -766,17 +771,31 @@ std::wstring FadeLine(void* movie, const Player& p, Entry* target, bool* useTarg
         // they can (player 2026-11-25: three essences in Добыча, the guide left silently).
         int left = RewardsLeft(g_fadeArea);
         if (left) {
+            // Each one by name, with why (player 2026-11-26, Templar's Nightmare: the dexterity
+            // essence was in Добыча and the hero stood in the pride demon's arena, a dead end
+            // left only by the pedestal; "сейчас до них не дойти" did not say why).
             int need = 0, every = (1 << (int)g_fd.formWord.size()) - 1;
+            bool noWayBack = false;
+            std::wstring names;
+            std::vector<RawObject> objs;
+            EnumObjects(objs, kMaxObjectId);
             for (const auto& r : g_fd.rewards) {
                 if (r.area != g_fadeArea || g_fadeTaken.count(r.key)) continue;
+                const RawObject* o = RewardObject(r, objs);
+                names += (names.empty() ? L"" : L", ") + (o && !o->name.empty() ? o->name : std::wstring(L"эссенция"));
                 need |= r.need;
                 std::vector<NavStep> all;
                 if (NavPlan(p.x, p.y, r.x, r.y, 0, ps, every, all))
                     for (const NavStep& st : all) need |= ps[st.passage].need;
+                else
+                    noWayBack = true;
             }
             need &= ~have;
-            s += L"На этом острове остались эссенции: " + std::to_wstring(left) + L", сейчас до них не дойти" +
-                 (need ? L", нужен " + FormWords(need) : std::wstring()) + L". Гид вернёт сюда позже. ";
+            s += std::wstring(left == 1 ? L"На этом острове осталась " : L"На этом острове остались: ") + names +
+                 L". Сейчас до " + (left == 1 ? L"неё" : L"них") + L" не дойти";
+            if (noWayBack) s += L": отсюда обратной дороги нет, только через теневой пьедестал";
+            if (need) s += std::wstring(noWayBack ? L"; и нужен " : L": нужен ") + FormWords(need);
+            s += L". Гид приведёт сюда перед демоном праздности. ";
         }
         s += L"Дальше остров «" + IslandName(garea) + L"». " + g.text;
         if (g.kind == L"rewards") s += L" Там эссенций: " + std::to_wstring(RewardsLeft(garea)) + L".";
@@ -810,14 +829,14 @@ std::wstring FadeLine(void* movie, const Player& p, Entry* target, bool* useTarg
             s += L" Сейчас не дойти: нужен " + FormWords(need) + L".";
             size_t next = CurrentGoal(have);
             if (next != SIZE_MAX && next != gi)
-                s += L" Пока займитесь другим: остров «" + IslandName(g_fd.goals[next].area) + L"», Delete ещё раз.";
+                s += L" Пока займитесь другим: остров «" + IslandName(g_fd.goals[next].area) + L"», гид в Заданиях уже ведёт туда.";
         } else {
             std::vector<NavStep> part;
             NavPoint closest;
             if (!use && NavPlan(p.x, p.y, t.x, t.y, (unsigned)_wtoi(t.id.c_str()), ps, have, part, &closest) &&
                 !std::isnan(closest.x))
                 s += L" Цель за преградой, которую открывает сюжет. Ближе всего можно подойти на " +
-                     DistText(std::hypot(t.x - closest.x, t.y - closest.y)) + L", там должна начаться сцена. Идти: Ctrl+End.";
+                     DistText(std::hypot(t.x - closest.x, t.y - closest.y)) + L", там должна начаться сцена. Идти: Задания, Enter.";
             else
                 s += L" Путь пока не найден: исследуйте остров.";
         }
@@ -864,7 +883,7 @@ bool FadeHint(void* movie, DWORD now) {
     g_fadeHintAt = now;
     std::wstring s = FadeLine(movie, p, nullptr, nullptr);
     LogLine(L"fade hint: " + s);
-    Speak(s + L" Ctrl+End: идти.", true);
+    Speak(s + L" Идти: Задания, Enter.", true);
     return true;
 }
 
@@ -897,6 +916,60 @@ bool FadeNext(void* movie, DWORD now) {
     g_fr.rewardKey = rewardKey;
     FadeGo(movie, p, now, note + (use ? L"Гид: к теневому пьедесталу. " : L"Гид. "));
     return true;
+}
+
+// Задания in the Fade (player 2026-11-26): the guide's goal first (End walks its way,
+// as Ctrl+End), then each essence of this island the guide cannot take now, with why.
+// Reachable ones are left to the guide, which takes them on the way.
+void FadeTasks(void* movie, const Player& p, std::vector<Entry>& out) {
+    LoadFade();
+    if (!g_fd.ok || g_fadeArea.empty()) return;
+    // FadeLine sets what the running walk uses: keep it.
+    int keepNeed = g_fr.goalNeed;
+    std::wstring keepKey = g_fr.rewardKey;
+    Entry goal;
+    std::wstring line = FadeLine(movie, p, nullptr, nullptr);
+    g_fr.goalNeed = keepNeed;
+    g_fr.rewardKey = keepKey;
+    goal.kind = L"task";
+    goal.quest = L"fade";
+    goal.lead = L"Гид Тени";
+    goal.note = line + L" Enter: идти.";
+    goal.noPos = true;
+    goal.x = p.x;
+    goal.y = p.y;
+    out.push_back(goal);
+    int have = 0, active = 0;
+    FadeForms(movie, have, active);
+    int every = (1 << (int)g_fd.formWord.size()) - 1;
+    std::vector<NavPassage> ps = FadePassages(g_fadeArea);
+    std::vector<RawObject> objs;
+    EnumObjects(objs, kMaxObjectId);
+    for (const auto& r : g_fd.rewards) {
+        if (r.area != g_fadeArea || g_fadeTaken.count(r.key)) continue;
+        std::vector<NavStep> chain;
+        if (NavPlan(p.x, p.y, r.x, r.y, 0, ps, have, chain)) continue;  // the guide takes it
+        Entry e;
+        const RawObject* o = RewardObject(r, objs);
+        e.kind = L"task";
+        e.quest = L"reward:" + r.key;
+        e.lead = L"Не взять сейчас";
+        e.name = o && !o->name.empty() ? o->name : std::wstring(L"эссенция");
+        e.id = o ? std::to_wstring(o->id) : L"";
+        e.x = r.x;
+        e.y = r.y;
+        std::vector<NavStep> all;
+        int need = r.need;
+        if (NavPlan(p.x, p.y, r.x, r.y, 0, ps, every, all)) {
+            for (const NavStep& st : all) need |= ps[st.passage].need;
+            need &= ~have;
+            e.note = need ? L"сейчас не взять, нужен " + FormWords(need) : L"сейчас не дойти";
+        } else {
+            e.note = L"отсюда не дойти, обратной дороги нет, только через теневой пьедестал";
+        }
+        e.note += L". Гид приведёт сюда перед демоном праздности";
+        out.push_back(e);
+    }
 }
 
 }  // namespace scan

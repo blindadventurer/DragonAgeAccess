@@ -2,6 +2,7 @@
 // Speak() only queues. Every spoken line is logged with its result.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -9,6 +10,7 @@
 #include "prism.h"
 #include "log.h"
 #include "speech.h"
+#include "modlife.h"
 
 namespace {
 
@@ -18,6 +20,8 @@ decltype(&prism_backend_name) p_backend_name;
 decltype(&prism_backend_output) p_output;
 decltype(&prism_error_string) p_error_string;
 decltype(&prism_version_string) p_version_string;
+decltype(&prism_backend_free) p_backend_free;
+decltype(&prism_shutdown) p_shutdown;
 
 std::wstring g_modDir;
 std::mutex g_mutex;
@@ -51,12 +55,21 @@ DWORD WINAPI SpeechThread(LPVOID) {
         return 1;
     }
     LogLine(L"speech: backend " + Widen(p_backend_name(backend)));
+    p_backend_free = reinterpret_cast<decltype(p_backend_free)>(GetProcAddress(m, "prism_backend_free"));
+    p_shutdown = reinterpret_cast<decltype(p_shutdown)>(GetProcAddress(m, "prism_shutdown"));
 
     for (;;) {
         Line item;
         {
             std::unique_lock<std::mutex> lock(g_mutex);
-            g_cv.wait(lock, [] { return !g_queue.empty(); });
+            g_cv.wait_for(lock, std::chrono::milliseconds(200), [] { return !g_queue.empty(); });
+            if (g_queue.empty()) {
+                if (!ModStopping()) continue;
+                // Hot reload: the new build starts its own backend; prism.dll stays loaded.
+                if (p_backend_free) p_backend_free(backend);
+                if (p_shutdown) p_shutdown(ctx);
+                return 0;
+            }
             item = std::move(g_queue.front());
             g_queue.pop_front();
         }
@@ -72,8 +85,7 @@ DWORD WINAPI SpeechThread(LPVOID) {
 
 void SpeechStart(const std::wstring& modDir) {
     g_modDir = modDir;
-    HANDLE t = CreateThread(nullptr, 0, SpeechThread, nullptr, 0, nullptr);
-    if (t) CloseHandle(t);
+    StartModThread(SpeechThread);
 }
 
 // The last lines handed to Speak, with the tick they were queued (SaidRecently).

@@ -23,6 +23,7 @@ foreach ($g in Select-Games $Game) {
     $files = @(
         @{ From = "$root\vendor\ual-9.7.4\dinput8.dll";     To = "$bin\dinput8.dll" },
         @{ From = "$root\build\$g\$mod.asi";                To = "$bin\scripts\$mod.asi" },
+        @{ From = "$root\build\$g\$($mod)Core.dll";         To = "$data\$($mod)Core.dll" },
         @{ From = "$root\build\$g\$($info.Agent)";          To = "$data\$($info.Agent)" },
         @{ From = "$root\build\$g\$($info.Agent)";          To = "$stage\override\$($info.Agent)" },
         @{ From = "$root\lib\prism-x86\prism.dll";          To = "$data\prism.dll" },

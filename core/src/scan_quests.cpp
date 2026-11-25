@@ -110,6 +110,9 @@ void PollQuests(void* movie, DWORD now, bool force) {
     std::vector<Quest> fresh;
     std::wstring active;
     if (!ReadQuests(movie, fresh, active)) return;
+    if (active == L"undefined" || active == L"null") active.clear();
+    if (active != g_questActive) LogLine(L"quest active: " + (active.empty() ? std::wstring(L"none") : active));
+    g_questActive = active;
     std::vector<const Quest*> changed;
     for (Quest& q : fresh) {
         unsigned old = 0;
@@ -182,13 +185,8 @@ void SaveVisited() {
 void LoadGuide() {
     if (g_guide.loaded) return;
     g_guide.loaded = true;
-    wchar_t self[MAX_PATH] = L"";
-    HMODULE me = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&LoadGuide, &me);
-    GetModuleFileNameW(me, self, MAX_PATH);
-    g_guide.dir = self;
-    g_guide.dir = g_guide.dir.substr(0, g_guide.dir.rfind(L'.'));  // ...\scripts\<Mod>
+    g_guide.dir = ModDir();  // ...\scripts\<Mod> (the core DLL runs from a copy)
+    NavSetDumpDir(g_guide.dir);
     std::wstring txt;
     if (!ReadText(g_guide.dir + L"\\quests.txt", txt)) {
         LogLine(L"guide: no quests.txt, quest guide off");

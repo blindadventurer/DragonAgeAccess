@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include "modlife.h"
 #include "game.h"
 #include "gfx.h"
 #include "log.h"
@@ -134,13 +135,7 @@ std::string Slashes(std::wstring p) {
 void InitAgentUrls() {
     if (!g_agentUrls.empty()) return;
     // Our mod folder next to the .asi: bin_ship\scripts\<MOD_NAME>\<AGENT_FILE>
-    wchar_t self[MAX_PATH] = L"";
-    HMODULE me = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&InitAgentUrls, &me);
-    GetModuleFileNameW(me, self, MAX_PATH);
-    std::wstring modDir = self;
-    modDir = modDir.substr(0, modDir.rfind(L'.'));
+    std::wstring modDir = ModDir();  // the core DLL runs from a copy (hot reload)
     std::string modFile = Slashes(modDir + L"\\" AGENT_FILE);
     // The game's official override folder in Documents.
     wchar_t docs[MAX_PATH] = L"";

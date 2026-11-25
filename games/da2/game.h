@@ -11,6 +11,7 @@
 #define DOCS_DIR     L"BioWare\\Dragon Age 2"  // inside Documents (override, Settings)
 #define AGENT_FILE   L"da2access.gfx"          // the Flash agent (core\agent), override folder
 #define START_PHRASE L"Dragon Age 2 Access загружен"
+#define DEV_PORT     27072                     // dev server, 127.0.0.1 only, dev builds only (devserver.h)
 
 // Processes that must be closed before files are replaced (installer, deploy.ps1).
 static const wchar_t* const kProcesses[] = {

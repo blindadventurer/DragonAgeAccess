@@ -23,6 +23,8 @@ struct NavGrid {
 };
 // False when this game has no known grid or nothing fits the point. Game thread.
 bool ReadNavGrid(double x, double y, NavGrid& g);
+// Every grid of the map: "N: *cols x rows x x0..x1 y y0..y1; ..." (* = current). Dev server.
+std::wstring NavGridsText(const void* current);
 
 // ---- shared (core\src\nav.cpp)
 
@@ -96,3 +98,9 @@ struct NavStep {
 bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
              const std::vector<NavPassage>& passages, int have, std::vector<NavStep>& chain,
              NavPoint* closest = nullptr, double nearMax = 30.0);
+// Where a failed last-resort plan saves its input (navplan.bin) for an offline re-run.
+void NavSetDumpDir(const std::wstring& dir);
+// The dev server: while set, a failed plan writes its region graph here (every time).
+void NavCaptureDiag(std::vector<std::wstring>* sink);
+// The grid object the navigation uses now (NavGridsText marks it).
+const void* NavGridSrc();

@@ -11,6 +11,7 @@
 #define DOCS_DIR     L"BioWare\\Dragon Age"    // inside Documents (override, Settings)
 #define AGENT_FILE   L"daoaccess.gfx"          // the Flash agent (core\agent), override folder
 #define START_PHRASE L"Dragon Age Access загружен"
+#define DEV_PORT     27071                     // dev server, 127.0.0.1 only, dev builds only (devserver.h)
 // The party screen lists the game mode's candidates (objects.cpp PartyCandidates);
 // without it the menu reader picks characters with the cursor (Dragon Age II).
 #define PARTY_PICKER_LIST 1

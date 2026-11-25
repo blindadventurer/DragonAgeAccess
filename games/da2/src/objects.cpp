@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include "log.h"
+#include "modlife.h"
 #include "objects.h"
 
 namespace {
@@ -158,15 +159,12 @@ bool PatchVtable(DWORD vtAddr, int slots, void** orig, void* volatile* target, u
     void** vt = (void**)vtAddr;
     for (int i = 0; i < slots; ++i)
         if (!InExe(vt[i])) return false;
-    DWORD old = 0;
-    if (!VirtualProtect(vt, slots * sizeof(void*), PAGE_READWRITE, &old)) return false;
     for (int i = 0; i < slots; ++i) {
         orig[i] = vt[i];
         unsigned char* thunk = p;
         WriteThunk(p, target, &orig[i]);
-        vt[i] = thunk;
+        if (!PatchPointer(&vt[i], thunk)) return false;  // undone by ModStop (hot reload)
     }
-    VirtualProtect(vt, slots * sizeof(void*), old, &old);
     return true;
 }
 

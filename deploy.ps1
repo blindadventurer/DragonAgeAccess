@@ -1,4 +1,8 @@
-# Builds the mod and copies it into the game on this PC. Refuses while the game runs.
+# Builds the mod and copies it into the game on this PC, with dev.txt (development
+# mode: dev server, hot reload). While the game runs it copies only the data files and
+# then the core (<Mod>Core.dll): the loader in the game sees the new core and swaps it
+# in (hot reload, core\src\modlife.h); the loader, dinput8.dll, prism and the Flash
+# agent wait for the next deploy with the game closed.
 # Game folder changes are listed in games\<game>\NOTEBOOK.md. Testers use the
 # installer instead (make_release.ps1).
 # Usage: .\deploy.ps1 -Game dao|da2|all
@@ -14,9 +18,10 @@ $GamePaths = @{
 }
 
 $selected = Select-Games $Game
+$live = @{}
 foreach ($g in $selected) {
     $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in $Games[$g].Processes }
-    if ($running) { throw "The game is running ($($running.Name -join ', ')). Close it first." }
+    $live[$g] = [bool]$running
 }
 
 & "$root\build.ps1" -Game $Game
@@ -48,6 +53,21 @@ foreach ($g in $selected) {
     # Exit watcher (Dragon Age II only, see build.ps1).
     $watch = "$root\build\$g\$($mod)Watch.exe"
     if (Test-Path $watch) { $files += @{ From = $watch; To = "$game\scripts\$mod\$($mod)Watch.exe" } }
+    # The core last: in a running game its arrival starts the reload.
+    $core = @{ From = "$root\build\$g\$($mod)Core.dll"; To = "$game\scripts\$mod\$($mod)Core.dll" }
+    if ($live[$g]) {
+        $loaderTo = "$game\scripts\$mod.asi"
+        # Builds are not byte-identical: compare the loader's version line (loader.cpp).
+        $ver = { param($f) if (Test-Path $f) { ([regex]'DragonAgeAccessLoader v\d+').Match([IO.File]::ReadAllText($f, [Text.Encoding]::ASCII)).Value } }
+        if ((& $ver "$root\build\$g\$mod.asi") -ne (& $ver $loaderTo)) {
+            Write-Host "WARNING: the loader changed or is missing; restart the game after deploying with it closed."
+        }
+        $files = @($files | Where-Object { $_.To -like '*.txt' })
+        Write-Host "The game is running: hot reload (data files, then the core)."
+    }
+    $files += $core
+    New-Item -ItemType Directory -Force "$game\scripts\$mod" | Out-Null
+    Set-Content -Path "$game\scripts\$mod\dev.txt" -Value 'Development mode (deploy.ps1): dev server on 127.0.0.1, hot reload of the core.' -Encoding utf8
     foreach ($f in $files) {
         New-Item -ItemType Directory -Force (Split-Path $f.To) | Out-Null
         if ((Test-Path $f.To) -and ($f.To -like '*\dinput8.dll')) {

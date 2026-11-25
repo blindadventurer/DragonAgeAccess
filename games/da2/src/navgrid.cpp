@@ -11,6 +11,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cmath>
+#include <string>
+#include <cstdio>
 #include "nav.h"
 
 namespace {
@@ -80,6 +82,19 @@ bool CopyGrid(const GridHdr& h, NavGrid& g) {
         return false;
     }
 }
+// Every grid of the map with its extent ("*" the one at best).
+std::wstring GridsText(const unsigned char* const* grids, int n, const void* best) {
+    std::wstring line = std::to_wstring(n) + L":";
+    for (int i = 0; i < n; ++i) {
+        GridHdr h;
+        if (!ReadHdr(grids[i], h)) continue;
+        wchar_t b[160];
+        swprintf_s(b, L" %ls%dx%d x %.1f..%.1f y %.1f..%.1f;", grids[i] == best ? L"*" : L"", h.cols, h.rows,
+                   h.ox, h.ox + h.cols * h.cell, h.oy, h.oy + h.rows * h.cell);
+        line += b;
+    }
+    return line;
+}
 }  // namespace
 
 bool ReadNavGrid(double x, double y, NavGrid& g) {
@@ -120,4 +135,10 @@ bool ReadNavGrid(double x, double y, NavGrid& g) {
     g.off = bh.off;
     g.src = best;
     return CopyGrid(bh, g);
+}
+
+std::wstring NavGridsText(const void* current) {
+    const unsigned char* grids[64];
+    int n = ListGrids(grids, 64);
+    return GridsText(grids, n, current);
 }

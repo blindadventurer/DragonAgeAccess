@@ -46,6 +46,7 @@
 #include "scanner.h"
 #include "speech.h"
 #include "scan_internal.h"
+#include "devserver.h"
 
 namespace scan {
 
@@ -92,6 +93,7 @@ double NowMs() {
     return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
 }
 std::vector<Quest> g_quests;
+std::wstring g_questActive;  // Journal.ActivePlot.ResRef: the quest made active in the journal ("" none)
 std::unordered_map<std::wstring, std::wstring> g_questSeen;  // resref -> description already known
 bool g_questBaseline = false;
 unsigned g_questStampNext = 10;
@@ -669,6 +671,11 @@ std::wstring Direction(const Player& p, const Entry& e) {
 }
 
 std::wstring KindWord(const Entry& e) {
+    if (!e.lead.empty()) {  // an item of Задания: its quest, then the target's own word
+        Entry base = e;
+        base.lead.clear();
+        return e.lead + L": " + KindWord(base);
+    }
     if (e.kind == L"quest") return e.tag.empty() ? L"цель задания, " : L"цель задания «" + e.tag + L"», ";
     if (e.kind == L"giver") return L"задание, ";
     if (e.kind == L"mention") return e.tag.empty() ? L"особое, " : L"по заданию «" + e.tag + L"», ";
@@ -789,6 +796,17 @@ void SpeakEntry(const Player& p, const wchar_t* why, void* movie) {
     }
     const Entry& e = g_list[g_sel];
     g_selKey = e.Key();
+    if (e.kind == L"task") {  // Задания: a guide line or a quest with no step here
+        std::wstring say = e.lead + (e.name.empty() ? L"" : L", " + e.name) + L": " + e.note;
+        if (!e.noPos) {
+            std::wstring d = Direction(p, e);
+            say += L", " + DistText(Dist(p, e)) + (d.empty() ? L"" : L", " + d);
+        }
+        say += L", " + std::to_wstring(g_sel + 1) + L" из " + std::to_wstring(g_list.size());
+        LogLine(std::wstring(L"scan ") + why + L" " + e.Key() + L" \"" + say + L"\"");
+        Speak(say, true);
+        return;
+    }
     std::wstring dir = Direction(p, e);
     std::wstring fade = FadeNeed(e);
     if (!fade.empty()) {
@@ -979,9 +997,13 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
         LogLine(b);
     }
     std::vector<Entry> fresh;
-    for (const Entry& e : all)
-        if (InCategory(e)) fresh.push_back(e);
-    if (g_cat != kEnemyCat) Fold(p, fresh);
+    if (g_cat == kQuestCat) {
+        fresh = TaskList(movie, p, all);  // one item per quest, the guide first (scan_tasks.cpp)
+    } else {
+        for (const Entry& e : all)
+            if (InCategory(e)) fresh.push_back(e);
+        if (g_cat != kEnemyCat) Fold(p, fresh);
+    }
     std::wstring area;
     GfxCall(movie, "DAOAccess.Val", {"Area.Name"}, &area);
     bool stale = force || (int)(now - g_snapAt) >= (int)kStaleMs || (int)(now - g_snapAt) < 0 ||
@@ -1000,7 +1022,8 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
         g_dumpAt = GetTickCount() + 5000;
     }
     if (stale) {
-        std::sort(fresh.begin(), fresh.end(), [&](const Entry& a, const Entry& b) { return Dist(p, a) < Dist(p, b); });
+        if (g_cat != kQuestCat)  // Задания keep the guide's order
+            std::sort(fresh.begin(), fresh.end(), [&](const Entry& a, const Entry& b) { return Dist(p, a) < Dist(p, b); });
         g_list.swap(fresh);
         g_snapAt = now;
         g_snapX = p.x;
@@ -1111,6 +1134,7 @@ using namespace scan;
 
 
 void ScannerTick(void* movie, DWORD now, bool menuOpen) {
+    if (DevMode()) DevPump(movie);  // Claude's questions from the dev server (devserver.h)
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
@@ -1167,19 +1191,12 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         SpeakApproval(movie);
         return;
     }
-    if (questKey) {
-        if (FadeHint(movie, now)) return;
-        SpeakQuestHint(movie, now, L"");
-        return;
-    }
+    if (questKey) return;  // Delete alone: nothing since 2026-11-26 (all of it is in Задания)
     if (walk && shiftDown) {
         GatherParty(movie);
         return;
     }
-    if (walk && ctrl) {
-        WhereNext(movie, now);
-        return;
-    }
+    if (walk && ctrl) return;  // Ctrl+End: nothing since 2026-11-26 (player: a needless double of Задания, Enter)
 
     // ] / [ : nearest live enemies, re-sorted on every press (they move).
     if (enemyNext || enemyPrev) {
@@ -1214,8 +1231,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         if (!Refresh(movie, now, p, true)) { Speak(L"Сканер недоступен", true); return; }
         LogLine(L"scan category " + std::wstring(kCats[g_cat].name) + L" " + std::to_wstring(g_list.size()));
         if (g_cat == kQuestCat && g_list.empty()) {
-            // No marker on the map: say what the journal asks instead.
-            SpeakQuestHint(movie, now, L"Задания: отметок на карте нет. ");
+            Speak(L"Задания: открытых заданий нет", true);
             return;
         }
         Speak(std::wstring(kCats[g_cat].name) + L", " + std::to_wstring(g_list.size()), true);
@@ -1228,7 +1244,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         return;
     }
     if (g_list.empty() && g_cat == kQuestCat) {
-        SpeakQuestHint(movie, now, L"Отметок на карте нет. ");
+        Speak(L"Открытых заданий нет", true);
         return;
     }
     if (g_list.empty()) { SpeakEntry(p, L"empty", movie); return; }
@@ -1242,14 +1258,17 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     } else if (rep) {
         if (shiftDown) SpeakParty(movie);
         else if (g_cb.in) SpeakCombatStatus(movie, now);
+        else if (g_cat == kQuestCat && !g_selKey.empty() && TaskHome(g_list[g_sel])) {}
         else SpeakEntry(p, L"repeat", movie);
     } else if (walk) {
         if (g_selKey.empty()) { Speak(L"Сначала выберите объект клавишами PageUp и PageDown", true); return; }
+        if (TaskAct(movie, g_list[g_sel], now)) return;
         StartWalk(p, g_list[g_sel], now);
     } else if (use) {
         // The game's own default action (talk, open, use, pick up, attack), walking
         // there first, as a click on the object. Map notes are places: walk.
         if (g_selKey.empty()) { Speak(L"Сначала выберите объект клавишами PageUp и PageDown", true); return; }
+        if (TaskAct(movie, g_list[g_sel], now)) return;
         if (shiftDown) {
             std::wstring risk = FadeAttackRisk(movie, p, g_list[g_sel]);
             if (!risk.empty()) {

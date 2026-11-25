@@ -634,6 +634,72 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   - Offline test 2026-11-25 (scratch plantest.cpp with nav.cpp on a made-up grid):
     no forms -> no chain; mouse + fire -> hole, jump, fire in order; a closed fire wall
     makes the route unreachable, an opened one does not.
+  - Test 2026-11-25 23:12-23:13 (player, v1.4, save in the Templar's Nightmare, hero at
+    the second portal landing (25.8,3.0)): FAILED, the same "no chain from region 6 of
+    18, forms 15, 27 passages", and the near fallback found no reachable cell within
+    30 m of the boss (97.9,-48.5). Island layout from the .are (aredump.py): main part
+    x -45..65 y -45..65; fourth hub x 107..155 y -48..-89 (entered only by the portal
+    cir340wp_jump_5 at (-28.0,-28.4)); boss arena x 119..152 y 45..76 (pride demon's
+    mouse hole). HYPOTHESIS: the game keeps these parts in separate path grids and the
+    planner sees only the hero's grid (Circle Tower level 2 had two grids).
+    Diagnostic build 2026-11-25 ~23:50 (deployed to Origins, both games built): the log
+    lists every grid once ("nav grids: N: *cols x rows x .. y ..;", * the one used), and
+    when the last-resort plan fails it logs the region graph ("plan diag ...": grid,
+    target in or OUTSIDE the grid, regions with extents, each passage's regions) and
+    saves the planner input to scripts\DAOAccess\navplan.bin; scratch plandump.cpp
+    re-runs nav.cpp's NavPlan on that file offline.
+  - Cause found 2026-11-26 00:00-00:05 (dev server, game running, hero in the second
+    hub): the island is ONE grid (447x381, x -54.3..169.2 y -96.3..94.2; the second grid
+    52x35 is elsewhere), so the multi-grid HYPOTHESIS above is wrong. "plan diag" showed
+    the hub of the third node (region 3) unreachable: the spirit door 30523
+    (cir000ip_fade_spirit_portal, tag cir340wp_jump_4, (-24.7,37.9), to (26.7,-29.7))
+    was dropped by FadePassages because the game marks it unusable. PROVEN with
+    "dev.py dao wear spirit": in the spirit form 30523 reads usable 1, name "Дверь для
+    духов"; taken off, usable 0 and no name (template Useable 0). So 30523 is NOT the
+    succubus door (v1.4 HYPOTHESIS wrong); the boss (97.9,-48.5) stands in region 2,
+    reachable on foot from the fire corridor. Fix v1.5 (hot reloaded 00:02 and 00:05,
+    NOT walked yet): a jump passage that needs a form is kept even when unusable, named
+    "Дверь для духов" when nameless. Plan now: 6 passages, mouse hole 30543, golem door
+    30520, spirit door 30523, golem door 30517, Fade portal 30554 (fire), fire wall at
+    (140.9,-70.5). The same bug kept every spirit door out of the guide on the other
+    islands (no "fade use" of one in any log).
+    Since the dev server (shared NOTEBOOK.md, Loader and core): with the game running
+    in the Templar's Nightmare, tools\dev.py dao fade / grids / plan x y give the same
+    region graph at once, and a fixed core goes in by deploy.ps1 without a restart.
+- Задания rebuilt around the guide v1 (player 2026-11-26: "категорию заданий перестроить
+  под наш гид ... сейчас почти бесполезна"; in the Templar's Nightmare it held 12 doors
+  tagged by the plot "Заблудившиеся в снах"). Player's choices: one item per quest; Delete
+  dropped (Shift+Delete approval stays); essences out of reach listed with why. Code
+  core\src\scan_tasks.cpp (TaskList, TaskAct, TaskHome), scan_fade.cpp FadeTasks; Entry has
+  quest / lead / note / noPos, Key "task:<quest>". Items: in the Fade "Гид Тени: <FadeLine>"
+  (End = Ctrl+End's walk), then "Не взять сейчас, <essence>: <why>"; each open quest (Fade
+  quests cir3* skipped in the Fade) with its step here: map marker, else a quest-guide or
+  name mention not an exit, else the guide's exit; else "здесь шага нет"; quests with a
+  step first; then quest givers and markers of no open quest by distance. Home on a quest:
+  QuestText. Hot reloaded 2026-11-26 ~01:05, checked by Claude with "dev.py dao tasks" in
+  the pride demon's arena (15 items, right order); NOT tested by the player, not in Dragon
+  Age II (shared code: check the list and that Delete is silent there).
+  v2 the same night (player: "только когда мы через журнал сделали задание активным"):
+  Задания hold only the journal's active quest (Journal.ActivePlot.ResRef, polled with the
+  journal every 2 s into g_questActive, log "quest active: ...") and its open sub-quests;
+  none: one item "активного задания нет. В журнале выберите задание и нажмите «Сделать
+  активным»"; completed: says so. In the Fade any Circle Tower quest (resref cir*) active
+  brings the Fade guide items, and quest items with no step there are left out. Journal
+  (journal.gfx patch003, FFDec 2026-11-26, scratch): the button MakeActive_mc sends
+  "Journal.SetActiveQuest <resref>", disabled unless ClientOptions.GameOptions.PlotAssist
+  != 0. Seen live 01:13: active cir000pt_main ("Разорванный Круг"); dev "tasks" gave the
+  Fade guide and the dexterity essence. NOT tested by the player.
+  Ctrl+End retired the same night (player: Enter, End and Ctrl+End all walked to the
+  quest, "слишком много ненужных дублей"; also: the scanner already lists every object of
+  the area and the walk reaches any of them, so a walk to unexplored ground is not needed):
+  Ctrl+End does nothing; the Fade guide walks from Задания (Enter or End on "Гид Тени");
+  spoken hints say "Задания, Enter". WhereNext stays only as that item's walk in the Fade
+  (FadeNext); its frontier part outside the Fade is unused. End stays everywhere (walk
+  without acting). Hot reloaded ~01:25, NOT tested by the player.
+  Same night: the dexterity essence "не дойти" in the arena was right (the arena is a dead
+  end left only by the pedestal; plan diag reached region 13 only); the guide line now names
+  each essence left and why ("отсюда обратной дороги нет, только через теневой пьедестал",
+  or the forms) and that the guide brings the party back before the Sloth demon.
 - Party selection v1 (2026-11-18 ~20:00, adding proven 21:37, see test log; player: only "Удалить все"
   and "Принять" readable): the PartyPicker screen now starts with one item per
   candidate from the game mode's own list: "Морриган, уровень 6, в отряде /
@@ -2413,3 +2479,11 @@ One line per in-game test: date, what was tested, result.
   doors, mouse holes and stairs by Ctrl+End; essences taken. Templar's Nightmare: the guide
   said "Сейчас не дойти: Веревил. Путь перекрывает: дверь" from the first second (Stages,
   Fade guide v1, Templar's Nightmare v1.4). Player: "гид отказался работать".
+- 2026-11-25 23:12-23:13 (player, v1.4, Templar's Nightmare save, log read by Claude
+  23:15): the guide still found no way to the pride demon from the second portal's
+  landing (Stages, Fade guide v1, Templar's Nightmare). Player: "все равно во сне не
+  работает гид по квестам".
+- 2026-11-26 00:00-00:05 (player loaded the Templar's Nightmare save; Claude through
+  the dev server, no other player action): new loader and core started, dev server
+  answered; two hot reloads of the core (0.26 s stop, "Мод перезагружен" spoken); the
+  spirit door cause found and fixed (Stages, Fade guide v1, Templar's Nightmare).

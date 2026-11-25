@@ -4,6 +4,7 @@
 #include <cstdio>
 #include "gfx.h"
 #include "log.h"
+#include "modlife.h"
 
 namespace {
 
@@ -42,8 +43,7 @@ char g_wdArg[96] = "";
 
 DWORD WINAPI WatchdogThread(void*) {
     LONG reportedFor = 0;
-    for (;;) {
-        Sleep(500);
+    while (!ModWait(500)) {
         LONG at = g_wdAdvanceAt;
         if (!at || at == reportedFor) continue;
         // Signed: the work may have begun after this thread read the clock.
@@ -57,6 +57,7 @@ DWORD WINAPI WatchdogThread(void*) {
                    (unsigned)ms, call ? call : "none", call ? g_wdArg : "", call ? (unsigned)(GetTickCount() - (DWORD)callAt) : 0u);
         LogLineNow(b);
     }
+    return 0;
 }
 
 void SafeOnMovieAdvance(void* movie) {
@@ -102,6 +103,7 @@ void PerfReport(const LARGE_INTEGER& now) {
 }
 
 float __fastcall AdvanceHook(void* self, void* /*edx*/, float dt, unsigned catchUp) {
+    HookGuard guard;
     if (!g_perf.freq.QuadPart) QueryPerformanceFrequency(&g_perf.freq);
     LARGE_INTEGER t0, t1, t2;
     QueryPerformanceCounter(&t0);
@@ -149,15 +151,12 @@ bool GfxInstall() {
     g_getVariable = (GetVariableFn)expect[0];
     g_invoke = (InvokeFn)expect[1];
     g_advance = (AdvanceFn)expect[2];
-    DWORD old = 0;
-    if (!VirtualProtect(&vt[kSlotAdvance], sizeof(void*), PAGE_READWRITE, &old)) {
+    if (!PatchPointer(&vt[kSlotAdvance], (void*)&AdvanceHook)) {
         LogLine(L"gfx: VirtualProtect failed, menu reader off");
         return false;
     }
-    vt[kSlotAdvance] = (void*)&AdvanceHook;
-    VirtualProtect(&vt[kSlotAdvance], sizeof(void*), old, &old);
     LogLine(L"gfx: GFxMovieRoot vtable checked, Advance hook installed (slot 30)");
-    if (HANDLE h = CreateThread(nullptr, 0, WatchdogThread, nullptr, 0, nullptr)) CloseHandle(h);
+    StartModThread(WatchdogThread);
     return true;
 }
 

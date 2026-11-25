@@ -430,6 +430,53 @@ void NavSetExtra(const std::vector<std::vector<NavPoint>>& walls, bool wallsClos
     g_gridAt = 0;  // re-mark on the next search
 }
 
+namespace {
+std::wstring g_dumpDir;
+std::vector<std::wstring>* g_diagSink = nullptr;
+
+// The planner's input as a file (navplan.bin in the mod folder) for an offline re-run
+// with the same code (scratch plandump.cpp): grid, the mod's closures, the
+// passages, the fire walls.
+void NavDumpPlan(double px, double py, double tx, double ty, unsigned excludeId,
+                 const std::vector<NavPassage>& passages, int have) {
+    if (g_dumpDir.empty()) return;
+    std::wstring path = g_dumpDir + L"\\navplan.bin";
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    std::string buf("NPD1");
+    auto put = [&](const void* p, size_t n) { buf.append((const char*)p, n); };
+    auto putI = [&](int v) { put(&v, 4); };
+    auto putD = [&](double v) { put(&v, 8); };
+    put(&g_grid.ox, 4); put(&g_grid.oy, 4); put(&g_grid.cell, 4); put(&g_grid.off, 4);
+    putI(g_grid.cols); putI(g_grid.rows);
+    size_t n = g_grid.cells.size();
+    put(g_grid.cells.data(), n);
+    put(g_grid.heights.data(), n * sizeof(short));
+    put(g_block.data(), n);
+    putD(px); putD(py); putD(tx); putD(ty);
+    putI(have); putI((int)excludeId);
+    putI((int)passages.size());
+    for (const NavPassage& p : passages) {
+        putI((int)p.id); putI(p.need);
+        putD(p.at.x); putD(p.at.y); putD(p.to.x); putD(p.to.y);
+        putI(p.jump ? 1 : 0); putD(p.half); putI(p.wall); putI(p.toWall);
+    }
+    putI((int)g_walls.size());
+    for (const auto& w : g_walls) {
+        putI((int)w.size());
+        for (const NavPoint& q : w) { putD(q.x); putD(q.y); }
+    }
+    DWORD wr = 0;
+    WriteFile(h, buf.data(), (DWORD)buf.size(), &wr, nullptr);
+    CloseHandle(h);
+    LogLine(L"plan diag: planner input saved to " + path + L" (" + std::to_wstring(buf.size()) + L" bytes)");
+}
+}  // namespace
+
+void NavSetDumpDir(const std::wstring& dir) { g_dumpDir = dir; }
+void NavCaptureDiag(std::vector<std::wstring>* sink) { g_diagSink = sink; }
+const void* NavGridSrc() { return g_grid.src; }
+
 bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
              const std::vector<NavPassage>& passages, int have, std::vector<NavStep>& chain,
              NavPoint* closest, double nearMax) {
@@ -617,6 +664,65 @@ bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
     if (reached < 0) {
         g_info = L"plan: no chain from region " + std::to_wstring(start) + L" of " + std::to_wstring(ncomp) +
                  L", forms " + std::to_wstring(have) + L", " + std::to_wstring(passages.size()) + L" passages";
+        // The last resort failed too: log the region graph once per situation, so a test
+        // shows which link is missing (Templar's Nightmare, 2026-11-25).
+        if (closest || g_diagSink) {
+            static std::vector<std::wstring> s_done;
+            std::wstring key = std::to_wstring((size_t)g_grid.src) + L"|" + std::to_wstring(start) + L"|" +
+                               std::to_wstring(have) + L"|" + std::to_wstring(passages.size()) + L"|" +
+                               std::to_wstring((int)tx) + L"," + std::to_wstring((int)ty);
+            if (g_diagSink || std::find(s_done.begin(), s_done.end(), key) == s_done.end()) {
+                if (!g_diagSink) s_done.push_back(key);
+                std::vector<std::wstring> lines;
+                int tr, tc;
+                bool tin = CellOf(tx, ty, tr, tc);
+                std::wstring s = L"plan diag: grid origin (" + Num(g_grid.ox) + L"," + Num(g_grid.oy) + L") " +
+                                 std::to_wstring(cols) + L"x" + std::to_wstring(rows) + L" cell " + Num(g_grid.cell) +
+                                 L", extent x " + Num(g_grid.ox) + L".." + Num(g_grid.ox + cols * g_grid.cell) + L" y " +
+                                 Num(g_grid.oy) + L".." + Num(g_grid.oy + rows * g_grid.cell) + L"; hero (" + Num(px) +
+                                 L"," + Num(py) + L") region " + std::to_wstring(start) + L"; target (" + Num(tx) + L"," +
+                                 Num(ty) + L") " + (tin ? L"in grid" : L"OUTSIDE the grid") + L"; goal regions:";
+                for (int c = 0; c < ncomp; ++c)
+                    if (goal[c]) s += L" " + std::to_wstring(c);
+                s += L"; reached:";
+                for (int c = 0; c < ncomp; ++c)
+                    if (seen[c]) s += L" " + std::to_wstring(c);
+                lines.push_back(s);
+                std::vector<int> cnt(ncomp, 0);
+                std::vector<double> x0(ncomp, 1e9), x1(ncomp, -1e9), y0(ncomp, 1e9), y1(ncomp, -1e9);
+                for (size_t i = 0; i < n; ++i) {
+                    int c = comp[i];
+                    if (c < 0) continue;
+                    ++cnt[c];
+                    NavPoint q = Centre((int)i);
+                    x0[c] = std::min(x0[c], q.x); x1[c] = std::max(x1[c], q.x);
+                    y0[c] = std::min(y0[c], q.y); y1[c] = std::max(y1[c], q.y);
+                }
+                for (int c = 0; c < ncomp; ++c)
+                    lines.push_back(L"plan diag region " + std::to_wstring(c) + L": " + std::to_wstring(cnt[c]) +
+                                    L" cells, x " + Num(x0[c]) + L".." + Num(x1[c]) + L" y " + Num(y0[c]) + L".." +
+                                    Num(y1[c]));
+                for (size_t k = 0; k < passages.size(); ++k) {
+                    const NavPassage& p = passages[k];
+                    std::wstring l = L"plan diag passage " + std::to_wstring(k) + L" id " + std::to_wstring(p.id) +
+                                     L" need " + std::to_wstring(p.need) + L" at (" + Num(p.at.x) + L"," + Num(p.at.y) +
+                                     L")";
+                    if (p.jump) {
+                        l += L" jump to (" + Num(p.to.x) + L"," + Num(p.to.y) + L") regions " +
+                             std::to_wstring(jumpFrom[k]) + L" -> " + std::to_wstring(jumpTo[k]);
+                        if (p.toWall >= 0) l += L", lands in wall " + std::to_wstring(p.toWall);
+                    } else {
+                        l += p.wall >= 0 ? L" wall " + std::to_wstring(p.wall) : L" in place half " + Num(p.half);
+                        l += L" sides";
+                        for (auto& sd : sides[k]) l += L" " + std::to_wstring(sd.first);
+                    }
+                    lines.push_back(l);
+                }
+                if (g_diagSink) g_diagSink->insert(g_diagSink->end(), lines.begin(), lines.end());
+                else LogLines(lines);
+                NavDumpPlan(px, py, tx, ty, excludeId, passages, have);
+            }
+        }
         return false;
     }
     if (partial) *closest = nearPt;

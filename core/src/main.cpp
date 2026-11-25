@@ -1,7 +1,9 @@
 // Dragon Age Access: accessibility mod for Dragon Age: Origins and Dragon Age II
 // (Eclipse engine, 32-bit). One build per game (games\<game>\game.h names it).
-// Loaded by Ultimate ASI Loader (dinput8.dll proxy) from bin_ship\scripts\<MOD_NAME>.asi.
-// DllMain only starts a worker thread; everything else runs there.
+// Ultimate ASI Loader (dinput8.dll proxy) loads the small loader bin_ship\scripts\<MOD_NAME>.asi
+// (core\loader), which loads this core, scripts\<MOD_NAME>\<MOD_NAME>Core.dll, from a copy and
+// calls ModStart; in development it calls ModStop and loads a new build while the game
+// runs (hot reload, modlife.h). ModStart only starts a worker thread; the rest runs there.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shlobj.h>
@@ -13,11 +15,14 @@
 #include "gfx.h"
 #include "objects.h"
 #include "game.h"
+#include "modlife.h"
+#include "devserver.h"
 
 #pragma comment(lib, "version.lib")
 #pragma comment(lib, "shell32.lib")
 
 static std::wstring g_modDir;  // bin_ship\scripts\<MOD_NAME> (prism.dll lives here)
+static int g_generation = 0;  // 0 at game start, then one more per hot reload
 
 static std::wstring ModulePath(HMODULE m) {
     wchar_t p[MAX_PATH] = L"";
@@ -67,6 +72,7 @@ static BOOL CALLBACK FindVisibleWindow(HWND h, LPARAM found) {
 
 static HMODULE g_self = nullptr;
 static LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
+static bool g_filterSet = false;
 
 // Address space in use, the largest free block (fragmentation) and private bytes.
 static std::wstring MemoryLine() {
@@ -221,28 +227,29 @@ static void StartExitWatcher() {
 #endif
 
 static DWORD WINAPI Worker(LPVOID) {
-    FreeZoomKeysOnce();  // first: the game reads its key settings early
+    if (g_generation == 0) FreeZoomKeysOnce();  // first: the game reads its key settings early
     std::wstring exe = ModulePath(nullptr);
-    LogLine(std::wstring(MOD_NAME) + L" probe loaded | bits=" + std::to_wstring(sizeof(void*) * 8) +
+    LogLine(std::wstring(MOD_NAME) + (g_generation ? L" core reloaded (" + std::to_wstring(g_generation) + L")" : L" probe loaded") + L" | bits=" + std::to_wstring(sizeof(void*) * 8) +
             L" | build=" + std::wstring(_CRT_WIDE(__DATE__) L" " _CRT_WIDE(__TIME__)) +
             L" | pid=" + std::to_wstring(GetCurrentProcessId()) +
             L" | exe=" + exe + L" (" + FileVersion(exe) + L", " + ExeStamp() + L")");
     LogLine(L"cmdline: " + std::wstring(GetCommandLineW()));
     LogLine(L"loader: " + LoadedModuleInfo(L"dinput8.dll"));
 #ifdef CLOSE_AFTER_EXIT_DELAY
-    StartExitWatcher();
+    if (g_generation == 0) StartExitWatcher();
 #endif
 
     SpeechStart(g_modDir);
-    Speak(START_PHRASE L".", true);
+    Speak(g_generation ? std::wstring(L"Мод перезагружен.") : std::wstring(START_PHRASE L"."), true);
     GfxInstall();  // menu reader: Advance hook on the Flash movies
     ObjectsInstall();  // world objects and the explore/combat mode capture
+    if (DevMode()) DevServerStart();  // Claude's line into the running game (devserver.h)
 
     // Readiness signal for later stages: the game's first visible window.
     HWND wnd = nullptr;
     for (int i = 0; i < 1200 && !wnd; ++i) {  // up to 2 minutes
         EnumWindows(FindVisibleWindow, (LPARAM)&wnd);
-        if (!wnd) Sleep(100);
+        if (!wnd && ModWait(100)) return 0;
     }
     if (wnd) {
         wchar_t title[256] = L"";
@@ -256,25 +263,38 @@ static DWORD WINAPI Worker(LPVOID) {
     // flag, so it has 2 GB of address space. Log usage every 30 s, and the crash
     // itself.
     g_prevFilter = SetUnhandledExceptionFilter(CrashFilter);
-    for (;;) {
+    g_filterSet = true;
+    do {
         LogLine(MemoryLine());
-        Sleep(30000);
-    }
+    } while (!ModWait(30000));
     return 0;
 }
 
-extern "C" __declspec(dllexport) void InitializeASI() {}
+// Called by the loader (core\loader\loader.cpp) once the core is loaded: modDir is
+// bin_ship\scripts\<MOD_NAME>, generation 0 at game start and 1, 2... after reloads.
+extern "C" __declspec(dllexport) int ModStart(const wchar_t* modDir, int generation) {
+    g_modDir = modDir;
+    g_generation = generation;
+    SetModDir(g_modDir);
+    LogInit(g_modDir + L".log");
+    return StartModThread(Worker) != nullptr;
+}
+
+// Called by the loader before it frees this core for a new build: undo every patch,
+// wait until no game thread is inside our hooks, stop our threads. 1: safe to free.
+extern "C" __declspec(dllexport) int ModStop() {
+    LogLine(L"mod stop: hot reload, hooks off, threads stopping");
+    if (g_filterSet) SetUnhandledExceptionFilter(g_prevFilter);
+    UnpatchAll();
+    bool idle = WaitHooksIdle(3000);
+    bool stopped = StopModThreads(3000);  // the log thread writes its last lines and ends
+    return idle && stopped ? 1 : 0;
+}
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(module);
         g_self = module;
-        std::wstring self = ModulePath(module);           // ...\scripts\<MOD_NAME>.asi
-        std::wstring base = self.substr(0, self.rfind(L'.'));
-        LogInit(base + L".log");
-        g_modDir = base;                                    // ...\scripts\<MOD_NAME>
-        HANDLE t = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
-        if (t) CloseHandle(t);
     }
     return TRUE;
 }

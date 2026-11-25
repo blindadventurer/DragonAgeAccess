@@ -16,6 +16,7 @@
 #include "game.h"
 #include "gfx.h"
 #include "log.h"
+#include "modlife.h"
 #include "move.h"
 #include "nav.h"
 #include "objects.h"
@@ -47,7 +48,14 @@ struct Entry {
     // and could only be attacked from Задания).
     bool foe = false;
     int count = 1;        // > 1: a folded group of this many with the same name (nearest kept)
+    // Задания (scan_tasks.cpp, player 2026-11-26: one item per open quest, the guide's
+    // goal first): the item's own key ("fade", a quest resref, "reward:<key>"...), the
+    // lead spoken before the target ("Задание «...»"), a note spoken after it, and
+    // noPos for an item with no place (its note says why).
+    std::wstring quest, lead, note;
+    bool noPos = false;
     std::wstring Key() const {
+        if (!quest.empty()) return L"task:" + quest;
         if (count > 1) return kind + L":g:" + name;
         return kind + L":" + (id.empty() ? name : id);
     }
@@ -114,6 +122,7 @@ struct Quest {
     unsigned stamp = 0;  // higher = changed more recently
 };
 extern std::vector<Quest> g_quests;
+extern std::wstring g_questActive;
 extern std::unordered_map<std::wstring, std::wstring> g_questSeen;
 extern bool g_questBaseline;
 extern unsigned g_questStampNext;
@@ -494,6 +503,14 @@ void FadeStop(const wchar_t* why);
 void FadeTick(void* movie, DWORD now);
 bool NearestReward(const Player& p, const std::vector<NavPassage>& ps, int have, Entry& out, int& need, std::wstring& key);
 std::wstring FadeLine(void* movie, const Player& p, Entry* target, bool* useTarget);
+// Задания in the Fade: the guide's goal, then this island's essences the guide cannot
+// take now, each with why (scan_fade.cpp).
+void FadeTasks(void* movie, const Player& p, std::vector<Entry>& out);
+// Задания: the items (scan_tasks.cpp); an item's End / Enter / Home when it is not a
+// plain target (true: handled).
+std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entry>& all);
+bool TaskAct(void* movie, const Entry& e, DWORD now);
+bool TaskHome(const Entry& e);
 std::wstring FadeAttackRisk(void* movie, const Player& p, const Entry& e);
 bool FadeHint(void* movie, DWORD now);
 bool FadeNext(void* movie, DWORD now);

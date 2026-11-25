@@ -4,6 +4,7 @@
 #include <cstdio>
 #include "gfx.h"
 #include "log.h"
+#include "modlife.h"
 
 namespace {
 
@@ -77,6 +78,7 @@ void PerfReport(const LARGE_INTEGER& now) {
 }
 
 float __fastcall AdvanceHook(void* self, void* /*edx*/, float dt, unsigned catchUp) {
+    HookGuard guard;
     if (!g_perf.freq.QuadPart) QueryPerformanceFrequency(&g_perf.freq);
     LARGE_INTEGER t0, t1, t2;
     QueryPerformanceCounter(&t0);
@@ -120,13 +122,10 @@ bool GfxInstall() {
     g_invoke = (InvokeFn)expect[1];
     g_advance = (AdvanceFn)expect[2];
     g_release = (ReleaseFn)(base + kReleaseRva);
-    DWORD old = 0;
-    if (!VirtualProtect(&vt[kSlotAdvance], sizeof(void*), PAGE_READWRITE, &old)) {
+    if (!PatchPointer(&vt[kSlotAdvance], (void*)&AdvanceHook)) {
         LogLine(L"gfx: VirtualProtect failed, menu reader off");
         return false;
     }
-    vt[kSlotAdvance] = (void*)&AdvanceHook;
-    VirtualProtect(&vt[kSlotAdvance], sizeof(void*), old, &old);
     LogLine(L"gfx: GFx movie vtable checked, Advance hook installed (slot 43)");
     return true;
 }

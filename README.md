@@ -116,7 +116,7 @@ Dragon Age II:
 - Shift+End: позвать отставших спутников к себе.
 - Enter: действие с выбранным объектом: поговорить, открыть, взять, атаковать.
 - Правая и левая квадратная скобка (Ъ и Х): следующий и предыдущий ближайший враг.
-- Delete: текст текущего задания, повторное нажатие: следующее задание.
+- Категория «Задания»: только задание, которое вы сделали активным в журнале (кнопка «Сделать активным»; она работает, когда в настройках игры включены «Сюжетные подсказки»), и его подзадания, каждое со следующим шагом на этой карте (человек, предмет, отметка или выход); End ведёт к шагу, Enter действует, Home читает текст задания из журнала. Без активного задания категория подскажет, как его выбрать. В Тени при активном задании Круга магов первым пунктом идёт гид Тени (End: идти по его пути), за ним эссенции, которые сейчас не взять, с причиной.
 - Shift+Delete: одобрение спутников (Origins).
 - Backspace: панель быстрого доступа.
 - Клавиши 1-0: умения игры, мод называет умение или его состояние.
@@ -213,7 +213,7 @@ Run the installer again, pick the game and choose "Remove the mod": it removes t
 
 Menus: Up and Down move, Enter presses, Tab and Shift+Tab jump between groups, Left and Right change values (pickers, sliders, attribute points) and switch sections on the inventory, record, level-up and store screens, Home and End first and last item of a section, Space item or ability description (in a conversation: repeat the other person's line), Shift+Enter on a backpack weapon equips it in the off hand. Dragon Age II hero choice: the "Выбор героя" item, Left and Right switch heroes, Enter picks.
 
-World: Page Down / Page Up next and previous object, Ctrl+Page Down / Page Up category, Home repeat (in a fight: combat status), Shift+Home party health, injuries and distance, End walk to the object (movement keys cancel), Shift+End call lagging companions, Enter act on the object (talk, open, take, attack), ] and [ next and previous nearest enemy, Delete current quest text (again: next quest), Shift+Delete companion approval (Origins), Backspace quickbar, 1-0 the game's abilities (named by the mod), F1-F4 select a party member.
+World: Page Down / Page Up next and previous object, Ctrl+Page Down / Page Up category, Home repeat (in a fight: combat status), Shift+Home party health, injuries and distance, End walk to the object (movement keys cancel), Shift+End call lagging companions, category Задания: the quest made active in the journal ("Сделать активным", needs the game's plot hints on) and its sub-quests, each with its next step on this map (End walks, Enter acts, Home reads the journal text; in the Fade the Fade guide first), Enter act on the object (talk, open, take, attack), ] and [ next and previous nearest enemy, Shift+Delete companion approval (Origins), Backspace quickbar, 1-0 the game's abilities (named by the mod), F1-F4 select a party member.
 
 ## Log
 

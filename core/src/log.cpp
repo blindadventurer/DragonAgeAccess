@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 #include "log.h"
+#include "modlife.h"
 
 namespace {
 
@@ -47,12 +48,18 @@ void WriteLocked(const std::string& data) {
 
 DWORD WINAPI WriterThread(LPVOID) {
     for (;;) {
+        bool stop = ModStopping();
         std::string batch;
         {
             std::unique_lock<std::mutex> lock(g_mutex);
-            g_cv.wait_for(lock, std::chrono::milliseconds(250), [] { return !g_pending.empty(); });
+            if (!stop) g_cv.wait_for(lock, std::chrono::milliseconds(250), [] { return !g_pending.empty(); });
             batch.swap(g_pending);
             WriteLocked(batch);
+            if (stop) {  // hot reload: the last lines are written, the file let go
+                if (g_file != INVALID_HANDLE_VALUE) CloseHandle(g_file);
+                g_file = INVALID_HANDLE_VALUE;
+                return 0;
+            }
         }
     }
 }
@@ -80,8 +87,7 @@ void LogInit(const std::wstring& logPath) {
     }
     if (!g_threadStarted) {
         g_threadStarted = true;
-        HANDLE t = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);
-        if (t) CloseHandle(t);
+        StartModThread(WriterThread);
     }
 }
 

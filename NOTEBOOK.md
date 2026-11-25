@@ -33,8 +33,24 @@ games\da2\NOTEBOOK.md (Dragon Age II).
     Age II), objects.cpp (world objects at that exe's addresses), move.cpp.
   - games\<game>\tools: that game's research scripts; tools\: shared scripts
     (build_agent.py, as2dis.py, methods.py) and games.ps1 (names for the scripts).
-- Build: build.ps1 [-Game dao|da2|all] -> build\<game>\<Mod>.asi and the agent .gfx;
-  deploy.ps1 copies into the player's games (paths at its top); make_release.ps1
+- Loader and core (since 2026-11-25 late, hot reload): bin_ship\scripts\<Mod>.asi is
+  only the loader (core\loader\loader.cpp); the mod itself is
+  scripts\<Mod>\<Mod>Core.dll, loaded from a copy in scripts\<Mod>\run and started by
+  its export ModStart(modDir, generation). Every game patch goes through
+  modlife.h PatchPointer, every thread through StartModThread, every hook function
+  holds a HookGuard; ModStop undoes the patches, waits for the hooks to go idle and
+  ends the threads. With scripts\<Mod>\dev.txt (deploy.ps1 writes it, releases do not)
+  the loader reloads when a new core file lands or the dev server says "reload", and
+  the dev server (core\src\devserver.cpp, scan_dev.cpp) listens on 127.0.0.1:27071
+  (Origins) / 27072 (Dragon Age II). Claude's client: python tools\dev.py dao|da2
+  <command> (help, pos, scan, objects, grids, plan x y, plan id N, fade, say, ping,
+  reload). The mod folder comes from ModStart (ModDir()), never from the module path
+  (the core runs from a copy). Not covered by reload: the loader itself, dinput8.dll,
+  prism.dll and the Flash agent (a game restart).
+- Build: build.ps1 [-Game dao|da2|all] -> build\<game>\<Mod>.asi (loader),
+  build\<game>\<Mod>Core.dll and the agent .gfx; deploy.ps1 copies into the player's
+  games (paths at its top); with the game running it copies only the .txt data and
+  then the core (hot reload); make_release.ps1
   -Version X -> release\DAOAccess-X.zip, release\DA2Access-X.zip and
   release\DragonAgeAccess-Setup.exe (the one installer, no mod files inside).
 - Names per game: Origins DAOAccess / daoaccess.gfx / Documents\BioWare\Dragon Age;
@@ -45,6 +61,30 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-26 ~01:05 (player): Задания rebuilt around the guide in the shared scanner
+  (core\src\scan_tasks.cpp; games\dao\NOTEBOOK.md Stages, Задания rebuilt): one item per
+  open quest with its next step, Delete alone now silent, README keys updated. Hot reloaded
+  in Origins, checked by Claude through the dev server; NOT tested by the player. Dragon
+  Age II at its next start: Задания list one item per journal quest, Home reads it, Delete
+  silent. New dev commands: tasks, fadeline, wear. Later: Задания hold only the journal's
+  active quest; Ctrl+End retired (does nothing, in both games).
+- 2026-11-25 ~23:55 (player, passing on Alex's advice: "возможность перезагружать мод,
+  не выключая саму игру ... вместе с сервером разработки", for all projects; player
+  chose to build it now, before the Templar's Nightmare fix): hot reload and the dev
+  server built for both games (Project, Loader and core), deployed to Origins with
+  dev.txt, NOT tested. The rule is in the player's global CLAUDE.md. Test plan,
+  Origins: start the game, the log shows "loader: core 0 loaded", "development mode",
+  "dev server: listening on 127.0.0.1:27071"; tools\dev.py dao ping / pos / fade answer;
+  then a deploy with the game running: "loader: reload (new build)", "mod stop: hot
+  reload", "core reloaded (1)", spoken "Мод перезагружен", the scanner and menus work
+  as before. Dragon Age II: built only; check the same at its next start.
+  PROVEN in Origins 2026-11-26 00:00-00:05: "loader: core 0 loaded", dev server on
+  27071, ping / pos / objects / plan / fade / wear answered; deploy with the game running
+  reloaded the core twice (stop 0.26 s, no crash, "Мод перезагружен"). deploy.ps1 now
+  compares the loader's version line ("DragonAgeAccessLoader vN" in loader.cpp, raise it
+  with every loader change), since builds are not byte-identical; the loader in the
+  game is still the first one (no version line) until the next deploy with the game
+  closed.
 - 2026-11-25 ~19:30 (player: "составь план наиболее эффективной реализации и запускай
   большую работу", testing later): built for both games and deployed to both (both
   closed), NOT tested in either game, NOT committed. Done (Improvement plan below):
