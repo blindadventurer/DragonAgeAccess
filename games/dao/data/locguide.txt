@@ -1,0 +1,93 @@
+# Location guide (core\src\scan_locguide.cpp): a hand-made walkthrough for one location, driven
+# by the game's own plot flags (read live, core\src\plots.h). Player 2026-11-28: a quest guide
+# for the whole game gave a mass of junk; we focus on Redcliffe.
+# Facts: flag names and journal texts from the .plo files (games\dao\tools\plots.py), who sets
+# what from the conversations (games\dao\data\steps.txt), positions and tags from the .are files
+# (games\dao\tools\aredump.py). The order of the night battle is a HYPOTHESIS (notebook).
+#
+# Fields are separated by ";" (the text, the last field, may hold none).
+#   M;<module>;<name>                 the areas this guide covers (first three letters of the area)
+#   P;<alias>;<plot resref>           a short name for a plot in the conditions below
+#   S;main|side;<id>;<plot>;<need>;<done>;<targets>;<text>
+#     need: comma list, all must hold; done: the same, all hold = step done. A token is
+#     <plot>:<flag> (set), !<plot>:<flag> (clear), a|b (either), @arl1 (the party is in an area
+#     whose resref starts so), !@arl190 (not there). "-" = nothing.
+#     targets: comma list of tag or tag@area (the area it stands in when not here); the nearest
+#     found here wins, else the first one reached through the exits. "-" = no place (text only).
+#   Main steps are always in Задания; a side step is in Задания when its plot is in the journal,
+#   else in Новые задания.
+
+M;arl;Редклиф
+
+P;eamon;arl000pt_contact_eamon
+P;talk;arl000pt_talked_to
+P;prep;arl100pt_siege_prep
+P;militia;arl100pt_equip_militia
+P;perth;arl100pt_perth_ready
+P;amulet;arl100pt_holy_amulet
+P;oil;arl100pt_oil_stores
+P;dwyn;arl130pt_recruit_dwyn
+P;drinks;arl150pt_tavern_drinks
+P;bevin;arl110pt_bevin_lost
+P;valena;arl120pt_find_valena
+P;siege;arl100pt_siege
+P;mill;arl100pt_meet_at_mill
+P;castle;arl100pt_enter_castle
+P;demon;arl200pt_remove_demon
+P;fade;arl300pt_fade
+
+# ---- Arrival: Tomas at the bridge, then Teagan in the chantry.
+S;main;tomas;prep;!prep:0;prep:0;arl100cr_tomas@arl100ar_redcliffe_village;Поговорите с Томасом у моста
+S;main;teagan;prep;prep:0;prep:7|prep:2;arl110cr_teagan@arl110ar_chantry;Поговорите с банном Теганом в церкви
+
+# ---- The day before the attack (prep:7 = Teagan sent you to Murdock and Perth; prep:21 = the night came).
+S;main;murdock;prep;prep:7,!prep:21,!militia:2,!militia:3,!militia:5;talk:22;arl100cr_murdock@arl100ar_redcliffe_village;Поговорите со старостой Мердоком на площади у церкви, он командует ополчением
+S;main;owen;militia;militia:0,!prep:21;militia:2|militia:3|militia:5;arl100ip_door_owen@arl100ar_redcliffe_village,arl120cr_owen@arl120ar_blacksmith;Поговорите с кузнецом Оуэном. Он заперся в кузнице, говорить придётся через дверь
+S;main;militiaready;militia;militia:2|militia:3|militia:5,!prep:21;militia:28|militia:4|militia:6|militia:7;arl100cr_murdock@arl100ar_redcliffe_village;Расскажите Мердоку, как дела с кузнецом Оуэном
+S;main;perth;perth;prep:7,!prep:21;perth:0;arl100cr_perth@arl100ar_redcliffe_village;Поговорите с сэром Пертом, командиром рыцарей, у мельницы на холме
+S;main;ready;prep;perth:0,militia:28|militia:4|militia:6|militia:7;prep:21|siege:25|siege:0;arl100cr_perth@arl100ar_redcliffe_village,arl100cr_murdock@arl100ar_redcliffe_village;Рыцари и ополчение готовы. Когда закончите дела в деревне, скажите сэру Перту или Мердоку, что готовы
+
+S;side;amulet1;amulet;amulet:1,!prep:21;amulet:2|amulet:3|amulet:0|amulet:5;arl110cr_hannah@arl110ar_chantry;Попросите мать Ханну в церкви о защите Создателя для рыцарей сэра Перта
+S;side;amulet2;amulet;amulet:2|amulet:3,!prep:21;amulet:0|amulet:5;arl100cr_perth@arl100ar_redcliffe_village;Вернитесь к сэру Перту с ответом матери Ханны
+S;side;oil1;oil;prep:7,!prep:21;oil:1|oil:0|oil:4;arl170ip_oil_barrel@arl170ar_general_store;В сельской лавке стоят бочонки с маслом. Осмотрите их
+S;side;oil2;oil;oil:1,!prep:21;oil:0|oil:4;arl100cr_perth@arl100ar_redcliffe_village;Расскажите сэру Перту о бочонках с маслом из лавки
+S;side;dwyn;dwyn;dwyn:3,!prep:21;dwyn:2|dwyn:1|dwyn:10;arl130cr_dwyn@arl130ar_dwyns_home;Уговорите дварфа-ветерана Двина помочь ополченцам. Он заперся у себя дома
+S;side;drinks0;drinks;prep:7,!prep:21;drinks:7|drinks:1|drinks:22;arl150cr_drunk_1@arl150ar_tavern;В таверне сидят ополченцы. Поговорите с ними
+S;side;drinks1;drinks;drinks:7,!drinks:22,!prep:21;drinks:1|drinks:9;arl150cr_lloyd@arl150ar_tavern;Уговорите кабатчика Лойда наливать ополченцам бесплатно
+S;side;drinks2;drinks;drinks:22,!prep:21;drinks:1;arl150cr_bella@arl150ar_tavern;Уговорите Беллу наливать ополченцам бесплатно
+S;side;bevin0;bevin;prep:0,!prep:21;bevin:1|bevin:2|bevin:6|bevin:27|bevin:29;arl110cr_kaitlyn@arl110ar_chantry;В церкви встревоженная девушка. Поговорите с ней
+S;side;bevin1;bevin;bevin:1|bevin:2,!prep:21;bevin:6|bevin:27;arl140ip_dresser_bevin@arl140ar_kaitlyn_home,arl140cr_bevin@arl140ar_kaitlyn_home;Поищите Бевина в доме Кайтлин
+S;side;bevin2;bevin;bevin:6|bevin:27;bevin:21|bevin:22|bevin:30|bevin:32;arl110cr_kaitlyn@arl110ar_chantry;Бевин нашёлся. Вернитесь к Кайтлин в церковь
+
+# ---- The night battle, area arl101ar_redcliffe_night (HYPOTHESIS: the first wave at the mill, then the square). siege:23 = second wave: the game marks arl100cr_militia_1 (.plo assist).
+S;main;night1;siege;prep:21,!siege:0,!siege:23;siege:23|siege:0;arl100cr_perth;Идёт бой. Сражайтесь рядом с сэром Пертом. Когда станет тихо, появится цель. Враги: клавиши ] и [
+S;main;night2;siege;siege:23,!siege:0;siege:0;arl100cr_militia_1,arl100cr_murdock;Бой продолжается. Подойдите к ополченцу, отмеченному игрой, и сражайтесь дальше. Когда станет тихо, появится цель. Враги: клавиши ] и [
+
+# ---- After the battle: Teagan, the mill, Isolde, the secret passage.
+S;main;after;mill;siege:0,!mill:0;mill:0|castle:4;arl110cr_teagan@arl100ar_redcliffe_village;Бой окончен. Поговорите с банном Теганом
+S;main;mill;mill;mill:0;mill:1|castle:4|castle:2;arl110cr_teagan@arl100ar_redcliffe_village;Встретьтесь с банном Теганом у мельницы на холме
+S;main;ring;castle;mill:1,!castle:4;castle:4;arl110cr_teagan@arl100ar_redcliffe_village,arl100cr_isolde@arl100ar_redcliffe_village;Поговорите с банном Теганом
+S;main;castle2;castle;castle:4,!castle:15,@arl190;-;arl190ip_door_dungeon@arl190ar_windmill;Откройте тайный ход в подземелье замка кольцом банна Тегана
+S;main;castle1;castle;castle:4,!castle:15,@arl1,!@arl190;-;arl100ip_door_windmill@arl100ar_redcliffe_village;Проберитесь в замок. Войдите в мельницу на холме, там тайный ход
+S;main;castle3;castle;castle:4,!castle:15,@arl2;-;arl220cr_connor@arl220ar_castle_main_floor,arl220ip_door_main_hall@arl220ar_castle_main_floor;Идите в главный зал замка
+
+S;side;jowan;castle;castle:4,@arl210;talk:32;arl210cr_jowan@arl210ar_castle_dungeon;В подземелье в камере сидит пленник, с ним можно поговорить
+S;side;gate;castle;castle:4,@arl200;castle:12;arl200ip_gate_lever@arl200ar_redcliffe_castle;Во дворе замка есть рычаг ворот
+S;side;valena1;valena;valena:0,@arl2;valena:1|valena:2|valena:10|valena:3|valena:7;arl210cr_valena@arl220ar_castle_main_floor;Поищите Валену, дочь кузнеца, в замке
+
+# ---- The possessed boy: Isolde's choice, the Circle, the Fade.
+S;main;choice;demon;castle:15;demon:8|demon:10|demon:21|demon:28|demon:0|demon:19|demon:20|demon:25|demon:18|demon:32|demon:33;arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с эрлессой Изольдой в главном зале
+S;main;circle1;demon;demon:10,!demon:33;demon:4|demon:28;-;Отправляйтесь в Башню Круга магов на озере Каленхад за помощью магов. В Редклифе пока ничего делать не нужно
+S;main;circle2;demon;demon:4,!demon:28;demon:28;arl220cr_irving@arl220ar_castle_main_floor;Маги Круга ждут в главном зале замка. Поговорите с Первым чародеем
+S;main;circle3;demon;demon:33;demon:8|demon:21;arl100cr_isolde@arl220ar_castle_main_floor;Вернитесь к эрлессе Изольде в главном зале
+S;main;fade0;fade;demon:28|demon:21,!fade:11,!fade:0,!fade:1,!fade:2,!fade:16;fade:14;arl220cr_irving@arl220ar_castle_main_floor,arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с Первым чародеем или эрлессой Изольдой в главном зале
+S;main;fade1;fade;fade:11|fade:0|fade:1|fade:2|fade:16;fade:14;arl300cr_demon@arl300ar_fade,arl300cr_fake_connor@arl300ar_fade,arl300cr_eamon@arl300ar_fade,arl300cr_connor_ambient1@arl300ar_fade,arl300cr_connor_ambient2@arl300ar_fade;Вы в Тени. Ищите путь вперёд
+
+# ---- Earl Eamon: the cure, the Urn, the Landsmeet.
+S;main;cureplan;eamon;fade:14|demon:0|demon:19|demon:18|demon:20|demon:25|demon:32;eamon:3|eamon:12|eamon:1;arl110cr_teagan@arl220ar_castle_main_floor,arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с банном Теганом в главном зале замка
+S;main;urn;eamon;eamon:3,!eamon:12;eamon:12|eamon:1;-;Ищите Урну Священного Праха за пределами Редклифа, подробности в журнале. В Редклифе пока ничего делать не нужно
+S;main;cure;eamon;eamon:12;eamon:1;arl110cr_teagan@arl220ar_castle_main_floor,arl100cr_isolde@arl220ar_castle_main_floor;Прах у вас. Поговорите с банном Теганом в главном зале замка
+S;main;landsmeet;eamon;eamon:1;eamon:6;arl230cr_eamon@arl220ar_castle_main_floor;Поговорите с эрлом Эамоном в главном зале замка
+
+S;side;valena2;valena;valena:1|valena:2,!@arl2;valena:4|valena:5;arl120cr_owen@arl120ar_blacksmith,arl210cr_valena@arl120ar_blacksmith;Валена вернулась в деревню. Зайдите к Оуэну в кузницу
+S;side;valena3;valena;valena:10,!@arl2;valena:3|valena:7|valena:4;arl120cr_owen@arl120ar_blacksmith;Расскажите Оуэну в кузнице о судьбе Валены

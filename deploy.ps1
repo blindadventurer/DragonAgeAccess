@@ -47,9 +47,17 @@ foreach ($g in $selected) {
     # Quest guide index built from the game files (games\<game>\data\quests.txt, Origins only).
     $quests = "$root\games\$g\data\quests.txt"
     if (Test-Path $quests) { $files += @{ From = $quests; To = "$game\scripts\$mod\quests.txt" } }
+    # Live quest steps: every conversation as flags it tests and sets (games\<game>\data\steps.txt,
+    # games\dao\tools\stepindex.py; Origins only).
+    $steps = "$root\games\$g\data\steps.txt"
+    if (Test-Path $steps) { $files += @{ From = $steps; To = "$game\scripts\$mod\steps.txt" } }
     # Fade guide index (games\<game>\data\fade.txt, Origins only).
     $fade = "$root\games\$g\data\fade.txt"
     if (Test-Path $fade) { $files += @{ From = $fade; To = "$game\scripts\$mod\fade.txt" } }
+    # Location guide, a hand-made walkthrough by plot flags (games\<game>\data\locguide.txt,
+    # Origins only: Redcliffe).
+    $loc = "$root\games\$g\data\locguide.txt"
+    if (Test-Path $loc) { $files += @{ From = $loc; To = "$game\scripts\$mod\locguide.txt" } }
     # Exit watcher (Dragon Age II only, see build.ps1).
     $watch = "$root\build\$g\$($mod)Watch.exe"
     if (Test-Path $watch) { $files += @{ From = $watch; To = "$game\scripts\$mod\$($mod)Watch.exe" } }

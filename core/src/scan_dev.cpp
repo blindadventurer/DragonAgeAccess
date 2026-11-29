@@ -39,7 +39,8 @@ std::wstring PlanText(void* movie, const Player& p, double x, double y, int form
         std::vector<NavPassage> ps = FadePassages(g_fadeArea, &names);
         std::vector<NavStep> chain;
         NavPoint closest;
-        bool ok = NavPlan(p.x, p.y, x, y, exclude, ps, have, chain, &closest);
+        bool full = NavPlan(p.x, p.y, x, y, exclude, ps, have, chain);  // the region graph when it fails
+        bool ok = full || NavPlan(p.x, p.y, x, y, exclude, ps, have, chain, &closest);
         out += L"fade plan " + std::wstring(ok ? L"OK" : L"FAILED") + L", forms " + FormsText(have) + L": " +
                NavLastInfo() + L"\n";
         for (const NavStep& s : chain)
@@ -75,6 +76,8 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
     if (cmd == L"help")
         return L"commands:\n"
                L"  pos                    area, hero position and facing, Fade island and goal\n"
+               L"  loc                    the location guide's steps (Redcliffe), * = open now\n"
+               L"  dest                   the game's quest targets (Plot Assist) of every area\n"
                L"  scan [word]            the scanner's entries (kind id name x y distance tag)\n"
                L"  objects [radius] [word]  raw engine objects near the hero (default 30 m)\n"
                L"  grids                  every path grid of the map (* = the one in use)\n"
@@ -89,6 +92,22 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
         int bit = arg(1) == L"off" ? 0 : FormBit(arg(1));
         if (arg(1) != L"off" && !bit) return L"no form \"" + arg(1) + L"\"";
         return FadeWear(movie, bit) ? L"form action pressed" : L"nothing to do (already so, or no button)";
+    }
+    if (cmd == L"val") {  // catalogue values: val <path> [count] reads path, or path.0..count-1.<rest> with *
+        std::wstring path = arg(1), out;
+        int n = _wtoi(arg(2).c_str());
+        if (n <= 0) {
+            GfxCall(movie, "DAOAccess.Val", {Utf8(path)}, &out);
+            return path + L" = " + out;
+        }
+        for (int i = 0; i < n; ++i) {
+            std::wstring q = path, v;
+            size_t star = q.find(L'*');
+            if (star != std::wstring::npos) q.replace(star, 1, std::to_wstring(i));
+            GfxCall(movie, "DAOAccess.Val", {Utf8(q)}, &v);
+            out += q + L" = " + v + L"\n";
+        }
+        return out;
     }
     if (cmd == L"say") {
         Speak(rest(1), true);
@@ -135,7 +154,7 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
             s += std::to_wstring(o->id) + L" " + Widen(o->cls.c_str()) + L" tag " + o->tag + L" \"" + o->name + L"\" (" +
                  F1(o->x) + L"," + F1(o->y) + L") " + F1(std::hypot(o->x - p.x, o->y - p.y)) + L" m usable " +
                  std::to_wstring((int)o->usable) + L" act " + std::to_wstring(o->act0) + L"/" + std::to_wstring(o->act1) +
-                 L" app " + std::to_wstring(o->appearance) + (o->inPlay ? L"" : L" not-in-play") +
+                 L" app " + std::to_wstring(o->appearance) + L" area " + std::to_wstring(o->area) + (o->inPlay ? L"" : L" not-in-play") +
                  (o->dead ? L" dead" : L"") + L"\n";
         return s;
     }
@@ -163,8 +182,29 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
         }
         return head + L"\n" + PlanText(movie, p, x, y, forms, ex);
     }
-    if (cmd == L"tasks") {  // the Задания list as built now (scan_tasks.cpp), not spoken
-        std::vector<Entry> ts = TaskList(movie, p, g_all);
+    if (cmd == L"obj") {  // one object by id, also ones with no position (areas)
+        RawObject o;
+        if (!ReadObject((unsigned)_wtoi(arg(1).c_str()), o)) return L"no object " + arg(1);
+        return Widen(o.cls.c_str()) + L" tag " + ObjectTag(o.ptr) + L" \"" + ObjectName(o.ptr) + L"\" (" + F1(o.x) +
+               L"," + F1(o.y) + L") area " + std::to_wstring(o.area) + L"\n";
+    }
+    if (cmd == L"steps") return StepsText(arg(1));
+    if (cmd == L"plots") return PlotsText();  // the live plot flags alone (a reader's proof)
+    if (cmd == L"dest") return DestText();  // the journal's quest targets (Plot Assist), every area
+    if (cmd == L"loc") return LocGuideText();
+    if (cmd == L"locsim") return LocSimText(arg(1), arg(2));  // locsim <area> <plot:flag,...>  // the location guide's steps and their state
+    if (cmd == L"step") {  // the live step evaluation of one tag for the active quest
+        std::wstring q = Lower(g_questActive), pre = q.substr(0, 3), what;
+        auto fam = QuestFamily(q);
+        int c = StepClass(arg(1), fam, pre, &what);
+        return L"active " + g_questActive + L", class " + std::to_wstring(c) + L" (0 journal step, 1 quest flag, 2 module, "
+               L"-1 nothing, -2 unknown):" + what + L"\n";
+    }
+    if (cmd == L"tasks" || cmd == L"newq") {  // Задания / Новые задания as built now, not spoken
+        std::vector<Entry> fresh;
+        Player fp;
+        if (!BuildWorld(movie, fp, fresh)) return L"no world";
+        std::vector<Entry> ts = cmd == L"tasks" ? TaskList(movie, fp, fresh) : NewQuestList(movie, fp, fresh);
         std::wstring s = head + L"\n" + std::to_wstring(ts.size()) + L" items\n";
         for (size_t i = 0; i < ts.size(); ++i) {
             const Entry& e = ts[i];

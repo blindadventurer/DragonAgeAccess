@@ -5,11 +5,14 @@
 namespace scan {
 
 FadeData g_fd;
+std::unordered_map<std::wstring, std::wstring> g_fadePins;  // wml_fad_comp_a -> cir361ar_alistair
 std::unordered_set<std::wstring> g_fadeTaken;  // reward keys seen used (fade_taken.txt)
 std::wstring g_fadeArea;                       // the island the party is on, empty outside
 std::unordered_set<std::wstring> g_fadeAvail;  // islands the last Fade map offered
 std::unordered_set<size_t> g_fadeSkip;         // goals that need a form not learned yet
 int g_fadeSkipHave = -1;
+int g_fadeWorn = 0;                            // forms worn, as last read (FadeForms)
+DWORD g_fadeWornAt = 0;                        // when g_fadeWorn last changed
 int g_fadeHave = 0;                            // forms learned, as last read
 size_t g_fadeLastGoal = SIZE_MAX;
 DWORD g_fadeHintAt = 0;
@@ -74,11 +77,34 @@ void LoadFade() {
             while (!k.empty() && (k.back() == L'\r' || k.back() == L' ')) k.pop_back();
             if (!k.empty()) g_fadeTaken.insert(k);
         }
+    std::wstring pins;
+    if (ReadText(g_guide.dir + L"\\fade_pins.txt", pins))
+        for (std::wstring k : SplitW(pins, L'\n')) {
+            while (!k.empty() && (k.back() == L'\r' || k.back() == L' ')) k.pop_back();
+            size_t bar = k.find(L'|');
+            if (bar != std::wstring::npos) g_fadePins[k.substr(0, bar)] = k.substr(bar + 1);
+        }
     g_fd.ok = !g_fd.goals.empty();
     LogLine(L"fade: " + std::to_wstring(g_fd.formWord.size()) + L" forms, " + std::to_wstring(g_fd.islands.size()) +
             L" islands, " + std::to_wstring(g_fd.goals.size()) + L" goals, " + std::to_wstring(g_fd.walls.size()) +
             L" areas with fire walls, " + std::to_wstring(g_fd.dest.size()) + L" areas with passages, " +
             std::to_wstring(g_fd.rewards.size()) + L" rewards (" + std::to_wstring(g_fadeTaken.size()) + L" taken)");
+}
+
+// The Fade map's companion pins (AreaTag "Fade_Follower", Tag wml_fad_comp_a/b/c, all named
+// "Кошмарный сон") lead to the nightmare of follower 1, 2 or 3 (cir300pt_fade_portal.ncs:
+// CIR_FADE_FOLLOWER_N); which companion that is the game keeps in a script variable. The
+// mod learns it on arrival (WorldMap.LastClickedPinIndex) and keeps it in fade_pins.txt
+// (pin tag|area), 2026-11-26.
+
+void SaveFadePins() {
+    std::string out;
+    for (auto& kv : g_fadePins) out += Utf8(kv.first + L"|" + kv.second) + "\n";
+    HANDLE h = CreateFileW((g_guide.dir + L"\\fade_pins.txt").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD put = 0;
+    WriteFile(h, out.data(), (DWORD)out.size(), &put, nullptr);
+    CloseHandle(h);
 }
 
 void SaveFadeTaken() {
@@ -123,12 +149,20 @@ void ObserveRewards() {
     EnumObjects(objs, kMaxObjectId);
     size_t placeables = 0;
     for (const RawObject& o : objs) placeables += o.cls == "CCPlaceable";
-    if (placeables < 10) return;  // the island is not loaded yet
+    // Few placeables: maybe not loaded yet, so a missing essence proves nothing (but
+    // Weisshaupt has few at all: an essence that is there can still be judged).
+    bool loaded = placeables >= 10;
+    // A form worn for 3 s at least: the game makes the essence usable a moment after.
+    bool wornLong = (int)(GetTickCount() - g_fadeWornAt) > 3000;
     for (const auto& r : g_fd.rewards) {
         if (r.area != g_fadeArea || g_fadeTaken.count(r.key)) continue;
         const RawObject* o = RewardObject(r, objs);
-        if (!o) MarkTaken(r, L"gone");
-        else if (!o->inPlay || !o->usable) MarkTaken(r, L"not usable");
+        if (!o) { if (loaded) MarkTaken(r, L"gone"); }
+        else if (!o->inPlay) MarkTaken(r, L"not in play");
+        // An essence for a form is unusable until the form is worn (2026-11-26: three
+        // spirit essences were marked taken on arriving at their islands, never touched):
+        // unusable counts as taken only while the form it needs is worn.
+        else if (!o->usable && (r.need & ~g_fadeWorn) == 0 && (!r.need || wornLong)) MarkTaken(r, L"not usable");
     }
 }
 
@@ -185,6 +219,8 @@ void FadeForms(void* movie, int& have, int& active, std::vector<PlotAction>* act
                 have |= 1 << (int)i;
                 if (x.state == 3) active |= 1 << (int)i;
             }
+    if (active != g_fadeWorn) g_fadeWornAt = GetTickCount();
+    g_fadeWorn = active;
     if (acts) *acts = a;
 }
 
@@ -245,7 +281,9 @@ bool GoalDone(const FadeGoal& g, int have) {
     for (const Quest& q : g_quests)
         if (Lower(q.resref) == Lower(g.arg))
             return q.completed || (!g.done.empty() && q.desc.find(g.done) != std::wstring::npos);
-    return false;
+    // A companion's nightmare (player 2026-11-26: free the companions before the Sloth
+    // demon): no quest in the journal means that companion is not in the party.
+    return g.kind == L"companion" && !g_quests.empty();
 }
 
 // The first goal not done, not waiting for a form, on an island the Fade map offers.
@@ -277,6 +315,24 @@ bool InPolygon(const std::vector<NavPoint>& poly, const NavPoint& q) {
 }
 
 // Passages of this island from the live objects and the file.
+// A passage's name as the scanner says it (the catalogue's), not the raw object's: in
+// the Raw Fade (2026-11-26) the portal 25279 read "re-ntuser-keyboard-l1-1-0ext-ms-" from
+// memory while the scanner said "Теневой портал". An unusable spirit door has no name
+// until the spirit form is worn.
+std::wstring PassageName(const RawObject& o, const NavPassage& p) {
+    std::wstring id = std::to_wstring(o.id);
+    for (const Entry& e : g_all)
+        if (e.id == id && !e.name.empty() && e.kind != L"mention") return e.name;
+    bool cyr = false;
+    for (wchar_t c : o.name) cyr = cyr || (c >= 0x400 && c <= 0x4FF);
+    if (cyr) return o.name;
+    std::wstring t = Lower(o.tag);
+    if (t.find(L"mouse") != std::wstring::npos) return L"Мышиная нора";
+    if (p.need == FormBit(L"spirit") || t.find(L"spirit") != std::wstring::npos) return L"Дверь для духов";
+    if (t.find(L"portal") != std::wstring::npos || t.find(L"jump") != std::wstring::npos) return L"Теневой портал";
+    return L"";
+}
+
 std::vector<NavPassage> FadePassages(const std::wstring& area, std::vector<std::wstring>* names) {
     std::vector<NavPassage> out;
     std::vector<RawObject> objs;
@@ -316,8 +372,7 @@ std::vector<NavPassage> FadePassages(const std::wstring& area, std::vector<std::
             continue;
         }
         out.push_back(p);
-        // An unusable spirit door has no name until the spirit form is worn.
-        if (names) names->push_back(o.name.empty() && p.need == FormBit(L"spirit") ? std::wstring(L"Дверь для духов") : o.name);
+        if (names) names->push_back(PassageName(o, p));
     }
     auto wit = g_fd.walls.find(area);
     if (wit != g_fd.walls.end())
@@ -479,10 +534,9 @@ bool FadeGo(void* movie, const Player& p, DWORD now, const std::wstring& prefix)
         // On foot from here. People are met in the usual form (a mouse cannot talk or
         // fight); the fire form stays on, the way may lead through flames it opened.
         // An essence only the spirit sees: the spirit form first.
-        if (g_fr.goalNeed && active != g_fr.goalNeed) {
-            FadeWear(movie, g_fr.goalNeed);
-            FadeRefreshExtra(movie, true);
-        } else if (active && active != FormBit(L"fire") && !g_fr.useGoal) {
+        // An essence only a form sees: the form is put on at the essence (stage 7);
+        // pressed at the walk's start the game ignored it (Weisshaupt 2026-11-26 02:07).
+        if (active && active != FormBit(L"fire") && !g_fr.useGoal) {
             FadeWear(movie, 0);
             FadeRefreshExtra(movie, true);
         }
@@ -501,7 +555,7 @@ bool FadeGo(void* movie, const Player& p, DWORD now, const std::wstring& prefix)
             return g_walking;
         }
         StartWalk(p, g_fr.goal, now, prefix);
-        if (g_walking && g_fr.useGoal) g_useOnArrive = gid;
+        if (g_walking && g_fr.useGoal && !g_fr.goalNeed) g_useOnArrive = gid;
         g_fr.stage = g_walking ? 5 : 0;
         return g_walking;
     }
@@ -562,6 +616,17 @@ void FadeTick(void* movie, DWORD now) {
         if (a != g_fadeArea) {
             LogLine(L"fade area " + (a.empty() ? std::wstring(L"none") : a) + L" (was " + g_fadeArea + L")");
             g_fadeArea = a;
+            if (Lower(a).compare(0, 5, L"cir36") == 0 && Lower(a) != L"cir360ar_sloth_demon") {
+                std::wstring idx, tag;
+                GfxCall(movie, "DAOAccess.Val", {"WorldMap.LastClickedPinIndex"}, &idx);
+                if (!idx.empty() && idx != L"undefined")
+                    GfxCall(movie, "DAOAccess.Val", {Utf8(L"WorldMap.FadeMap.Locations." + idx + L".Tag")}, &tag);
+                if (!tag.empty() && tag != L"undefined" && g_fadePins[tag] != a) {
+                    g_fadePins[tag] = a;
+                    SaveFadePins();
+                    LogLine(L"fade pin " + tag + L" = " + a);
+                }
+            }
             FadeStop(L"area change");
         }
         FadeRefreshExtra(movie);
@@ -672,16 +737,45 @@ void FadeTick(void* movie, DWORD now) {
         if (!g_walking) {
             g_fr.stage = 0;
             g_fadeLeg = false;
-            // An essence used on arrival: checked 3 s later (taken only when it is gone).
+            // An essence used on arrival: checked 3 s later. One that needs a form: put
+            // the form on here, wait until it took, then use it (stages 7 and 8).
             if (!g_fr.rewardKey.empty()) {
-                g_fr.stage = 6;
+                g_fr.stage = g_fr.goalNeed ? 7 : 6;
                 g_fr.at = now;
+                g_fr.usedAt = now;
             }
         }
         return;
+    case 7: {  // at the essence: its form
+        int have = 0, active = 0;
+        FadeForms(movie, have, active);
+        if ((active & g_fr.goalNeed) != g_fr.goalNeed) FadeWear(movie, g_fr.goalNeed);
+        g_fr.at = now;
+        g_fr.stage = 8;
+        return;
+    }
+    case 8: {  // the form took (the panel says so, and a moment more): use the essence
+        int have = 0, active = 0;
+        FadeForms(movie, have, active);
+        bool on = (active & g_fr.goalNeed) == g_fr.goalNeed;
+        if ((!on || (int)(now - g_fadeWornAt) < 1500) && (int)(now - g_fr.at) < 6000) return;
+        unsigned gid = (unsigned)_wtoi(g_fr.goal.id.c_str());
+        int action = gid ? InteractWith(gid, false) : 0;
+        LogLine(L"fade essence use " + g_fr.goal.id + L" form " + std::to_wstring(active) + L" -> action " +
+                std::to_wstring(action));
+        g_fr.usedAt = now;
+        g_fr.at = now;
+        g_fr.stage = 6;
+        return;
+    }
     case 6:
         if ((int)(now - g_fr.at) < 3000) return;
         g_fr.stage = 0;
+        // The game's own word is the proof: "Постоянная прибавка к силе воли +1" floats up
+        // when an essence is taken (2026-11-26 02:07:23); the object itself stays.
+        if (FloatySince(g_fr.usedAt - 3000, L"Постоянная прибавка"))
+            for (const auto& r : g_fd.rewards)
+                if (r.key == g_fr.rewardKey) MarkTaken(r, L"bonus shown");
         ObserveRewards();
         if (!g_fadeTaken.count(g_fr.rewardKey)) {
             LogLine(L"fade reward still there after use: " + g_fr.rewardKey);
@@ -705,7 +799,7 @@ bool NearestReward(const Player& p, const std::vector<NavPassage>& ps, int have,
     for (const auto& r : g_fd.rewards) {
         if (r.area != g_fadeArea || g_fadeTaken.count(r.key) || (r.need & ~have)) continue;
         const RawObject* o = RewardObject(r, objs);
-        if (!o || !o->inPlay || !o->usable) continue;
+        if (!o || !o->inPlay || (!o->usable && !r.need)) continue;  // a form's essence: usable once worn
         std::vector<NavStep> chain;
         if (!NavPlan(p.x, p.y, o->x, o->y, o->id, ps, have, chain)) continue;
         double d = std::hypot(o->x - p.x, o->y - p.y);
@@ -977,23 +1071,63 @@ void FadeTasks(void* movie, const Player& p, std::vector<Entry>& out) {
 using namespace scan;
 
 
+std::wstring FadePinName(const std::wstring& areaTag, const std::wstring& label, const std::wstring& pinTag) {
+    LoadFade();
+    std::wstring tag = Lower(areaTag);
+    if (tag == L"fade_follower") {
+        auto it = g_fadePins.find(pinTag);
+        return it != g_fadePins.end() ? IslandName(it->second) : std::wstring(L"Кошмарный сон спутника");
+    }
+    for (auto& i : g_fd.islands)
+        if (Lower(i.first) == tag && (label.empty() || label == L"Кошмарный сон" || label == L"без подписи"))
+            return i.second;
+    return label;
+}
+
 // The Fade map opened (menu.cpp): which island the guide wants, from the pins the map
-// offers ("<name>, можно перейти..."). Empty when the guide has nothing to say.
-std::wstring FadeMapAdvice(const std::vector<std::wstring>& pins, std::wstring* pin) {
+// offers (matched by area tag: the map names Mage Asunder "Разрозненные маги").
+// Empty when the guide has nothing to say.
+std::wstring FadeMapAdvice(const std::vector<FadePin>& pins, std::wstring* pinTag) {
     LoadFade();
     if (!g_fd.ok) return L"";
     g_fadeAvail.clear();
-    for (const std::wstring& label : pins)
+    // A companion pin offers its learned nightmare; an unlearned one any companion's.
+    bool unknownCompanion = false;
+    for (const FadePin& pn : pins) {
+        if (pn.tag.empty() || pn.value.find(L"можно перейти") == std::wstring::npos) continue;
+        if (Lower(pn.tag) != L"fade_follower") { g_fadeAvail.insert(Lower(pn.tag)); continue; }
+        auto it = g_fadePins.find(pn.pinTag);
+        if (it != g_fadePins.end()) g_fadeAvail.insert(Lower(it->second));
+        else if (pn.value.find(L"пройдено") == std::wstring::npos) unknownCompanion = true;
+    }
+    if (unknownCompanion)
         for (auto& i : g_fd.islands)
-            if (label.compare(0, i.second.size(), i.second) == 0 && label.find(L"можно перейти") != std::wstring::npos)
-                g_fadeAvail.insert(i.first);
+            if (Lower(i.first).compare(0, 5, L"cir36") == 0) g_fadeAvail.insert(Lower(i.first));
     size_t gi = CurrentGoal(g_fadeHave);
     if (gi == SIZE_MAX) return L"";
     const FadeGoal& g = g_fd.goals[gi];
     std::wstring ga = GoalArea(g);
     if (ga == g_fadeArea)
         return L"Гид: цель на этом острове, закройте карту";
-    if (pin) *pin = IslandName(ga);
-    return L"Гид: выберите «" + IslandName(ga) + L"»" +
+    std::wstring name = IslandName(ga);
+    bool found = false;
+    for (const FadePin& pn : pins) {
+        bool learned = Lower(pn.tag) == L"fade_follower" && g_fadePins.count(pn.pinTag) &&
+                       Lower(g_fadePins[pn.pinTag]) == Lower(ga);
+        if (Lower(pn.tag) == Lower(ga) || learned) {
+            if (pinTag) *pinTag = pn.pinTag;
+            name = pn.label;  // the name the player hears on the map
+            found = true;
+        }
+    }
+    // A companion's nightmare not learned yet: any companion pin not done yet.
+    if (!found && Lower(ga).compare(0, 5, L"cir36") == 0)
+        for (const FadePin& pn : pins)
+            if (Lower(pn.tag) == L"fade_follower" && !g_fadePins.count(pn.pinTag) &&
+                pn.value.find(L"пройдено") == std::wstring::npos && pn.value.find(L"можно перейти") != std::wstring::npos) {
+                if (pinTag) *pinTag = pn.pinTag;
+                return L"Гид: выберите «Кошмарный сон спутника», курсор на нём. Чей он, карта не говорит; мод запомнит, когда вы войдёте";
+            }
+    return L"Гид: выберите «" + name + L"»" +
            (g.kind == L"rewards" ? L", там эссенций: " + std::to_wstring(RewardsLeft(ga)) : std::wstring());
 }

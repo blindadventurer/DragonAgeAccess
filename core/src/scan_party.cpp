@@ -235,6 +235,9 @@ bool ReadParty(void* movie, std::wstring& selId, std::wstring& selName, int& cou
     auto lines = SplitW(txt, L'\n');
     auto h = SplitW(lines[0], L'\t');
     if (h.size() < 4) return false;
+    // Right after a hot reload the agent answers "undefined" for one poll (log 2026-11-29
+    // 23:54, 23:56, 00:00: "Травмы. undefined: undefined", then hold on and off): not a read.
+    if (h[0] == L"undefined" || h[3] == L"undefined" || (h.size() > 4 && h[4] == L"undefined")) return false;
     g_holdRaw = h.size() > 4 ? h[4] : L"";
     selId = h[0];
     selName = h[1];
@@ -242,7 +245,7 @@ bool ReadParty(void* movie, std::wstring& selId, std::wstring& selName, int& cou
     leader = h[3];
     for (size_t i = 1; i < lines.size(); ++i) {
         auto f = SplitW(lines[i], L'\t');
-        if (f.size() < 5 || f[0].empty() || f[0] == L"0") continue;
+        if (f.size() < 5 || f[0].empty() || f[0] == L"0" || f[0] == L"undefined") continue;
         Member m;
         m.id = f[0];
         m.name = f[1];
@@ -250,7 +253,7 @@ bool ReadParty(void* movie, std::wstring& selId, std::wstring& selName, int& cou
         m.hp = Num(f[3]);
         m.hpMax = Num(f[4]);
         m.bucket = Bucket(m.hp, m.hpMax);
-        if (f.size() > 5) m.injuries = f[5];
+        if (f.size() > 5 && f[5] != L"undefined") m.injuries = f[5];
         out.push_back(m);
     }
     return true;

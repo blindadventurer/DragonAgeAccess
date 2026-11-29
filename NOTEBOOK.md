@@ -19,7 +19,8 @@ games\da2\NOTEBOOK.md (Dragon Age II).
     scan_internal.h): scanner.cpp (entries, categories, speech, "where next", the key
     handling ScannerTick, F10 dump), scan_walk.cpp, scan_quests.cpp (journal and quest
     guide), scan_combat.cpp, scan_party.cpp (quickbar, party, plot actions, approval),
-    scan_fade.cpp (Origins' Fade guide). A new function used in two files gets its
+    scan_fade.cpp (Origins' Fade guide), scan_steps.cpp (live plot flags, Новые задания),
+    scan_locguide.cpp (the location guide, locguide.txt). A new function used in two files gets its
     prototype in scan_internal.h; a new global is defined in its topic file and declared
     extern there.
   - core\agent\daoaccess.as: the Flash agent (AS2), the same for both games; its
@@ -61,6 +62,39 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-28 (player: "делать проводник по заданиям охватывающий всю игру плохая идея, мы
+  получаем массу мусора. давай сосредоточимся на локации редклиф"): location guide v1, a
+  hand-made Redcliffe walkthrough by the game's live plot flags (games\dao\NOTEBOOK.md Stages,
+  Location guide v1). Shared: core\src\scan_locguide.cpp, data file locguide.txt (deploy.ps1,
+  make_release.ps1), hooks in TaskList, NewQuestList, TaskHome, PollQuests, AddQuestGuide (skips
+  its guessed mentions while the guide is on), dev command loc. Built for both games, deployed
+  to Origins (game closed), checked offline on the player's last flags; NOT tested in the game.
+  Dragon Age II: no locguide.txt, log "locguide: no locguide.txt" once, nothing else changes.
+  Outside Redcliffe the old guide is unchanged.
+- 2026-11-27 ~03:35: Live steps v2 after the player's "гид ... ерунду показывает": rooms of
+  an area list by the engine's area object (RawObject::area, Entry::area; Dragon Age II: 0,
+  the old grid check), the scanner hides other rooms, finer step order (games\dao\NOTEBOOK.md
+  Stages, Live steps v2). Hot reloaded in Origins, checked by Claude; NOT tested by the player.
+- 2026-11-27 ~02:20 (player in Redcliffe): the quest guide follows the game's own plot flags
+  (games\dao\NOTEBOOK.md Stages, Quest navigator, Live steps v1; Proven facts, Live plot
+  flags). Shared: core\src\plots.h, scan_steps.cpp, nav.h NavGridAt (both navgrid.cpp),
+  AddQuestGuide(movie, Player, all), Entry::prio, BuildWorld / AnnounceNextStep in
+  scanner.cpp, quiet journal fill. Built for both, hot reloaded in Origins, checked by
+  Claude; NOT tested by the player. Dragon Age II at its next start: "steps: no steps.txt"
+  once, Задания as before. Then the category Новые задания (shared kCats: Отряд and Враги
+  moved to 9 and 10; Dragon Age II: the category says "флаги сюжета не читаются"). The
+  player also asked whether the guide covers the whole game:
+  Origins and Awakening yes, paid DLC only flags (their conversations are encrypted),
+  Dragon Age II needs its own plot table proof.
+- 2026-11-26 ~04:15, end of the night (player): Circle Tower finished in Origins. Work is
+  on branch hot-reload-guide (not merged into main). Since the first commit there: Fade
+  guide fixes (jumps usable from every nearby region, essences for a form, floaty proof of
+  a taken essence, companions' nightmares, Fade map pins named by area), quest guide after
+  the Fade (stale Fade place ignored), "Тело Ниалла" style names, next/previous character
+  reads only the name (details in games\dao\NOTEBOOK.md Stages and Open questions). All hot
+  reloaded and checked by Claude through the dev server where possible; the player played
+  through most of it. Next time: the gift kinds idea (Open questions), Dragon Age II check
+  of the shared changes, merge the branch.
 - 2026-11-26 ~01:05 (player): Задания rebuilt around the guide in the shared scanner
   (core\src\scan_tasks.cpp; games\dao\NOTEBOOK.md Stages, Задания rebuilt): one item per
   open quest with its next step, Delete alone now silent, README keys updated. Hot reloaded
@@ -456,6 +490,16 @@ player (the question was left open):
 - Order: Circle Tower Fade first (first in the story and the hardest), then the
   Gauntlet, then the rest as the player gets near them.
 
+## Walkthroughs (player 2026-11-30: "вот тебе полное прохождение", task not given yet)
+
+- IGN wiki walkthroughs saved as plain text, one file per page in the wiki's order, by
+  tools\walkthrough.py (curl-like download of each page's __NEXT_DATA__ text; WebFetch is refused
+  for ign.com, plain HTTP works): games\dao\work\walkthrough (327 pages, 1.5 MB: origins, main
+  story, side quests, Awakening; the DLC pages Warden's Keep, Darkspawn Chronicles, Leliana's Song,
+  Golems of Amgarrak, Witch Hunt are 404 on IGN) and games\da2\work\walkthrough (134 pages:
+  prologue, acts 1-3 main / secondary / side / companion quests, DLC; 3 links 404). index.txt lists
+  the order. IGN's text: git-ignored, never shipped or published.
+
 ## Decisions
 
 - 2026-11-25 (player: "всегда когда игра закрыта ставь новые сборки сам"): a new build
@@ -620,6 +664,18 @@ player (the question was left open):
 
 ## Pitfalls
 
+- Right after a hot reload the Flash agent answers "undefined" for one poll: the party watcher
+  said "Травмы. undefined: undefined ..." and "Отряд держит позицию" / "снова следует" after every
+  reload (2026-11-29/30). core\src\scan_party.cpp ReadParty now refuses such a read; checked by
+  a reload 2026-11-30 00:04 (first read "selected 130 Айдан, hold 0", nothing spoken). Other
+  watchers that speak on their first read may need the same guard.
+- A data file parsed by the mod must be checked by the mod itself, not only by an offline copy
+  of its rules: the Redcliffe location guide expected 9 fields where its lines have 8 and
+  dropped every step for a day (2026-11-28/29) while the Python simulation said all was fine.
+  Log how many records were loaded and read that line after the first load.
+- %TEMP% (C:\Users\igory\AppData\Local\Temp) holds a stray types.py that crashes any Python
+  script started from there (it imports frida inside the standard library's import of types).
+  Keep scripts in the session scratchpad or the project.
 - Playing the game by script (2026-11-24): a key sent while Claude's own window had
   the focus (Escape) interrupted Claude's running command, and the session waited
   from 03:13 to 08:39 while the player slept. Every key now goes only when

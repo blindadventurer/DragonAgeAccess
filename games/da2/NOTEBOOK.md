@@ -145,6 +145,22 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   Закрыть). HUD movies: CombinedHUD, Quickbar, FloatyLayer. Before this build there
   was no scanner and no way to fight.
 
+- Quest guide groundwork (2026-11-30, player: "закроем вопрос со второй частью" before the
+  Origins guides; goal 8 of ЦЕЛИ.txt). Result: the data and the live readers exist; nothing is
+  proven in the running game yet.
+  - Game files are readable (Proven facts, Plot data): games\da2\tools\plotindex.py ->
+    games\da2\data\plots.txt: 443 plots, 1350 journal entries with Russian text, 1337 Plot Assist
+    markers (tag on / off per journal entry), 433 conversations with 6651 lines that set a flag,
+    420 of them with owners (tag, areas). Text tables decoded by games\da2\tools\tlk5.py.
+  - Live readers games\da2\src\plots.cpp (Proven facts, Plot flags and quest targets):
+    ReadPlotFlags and ReadPlotDestinations, built and installed 2026-11-30 (game closed). They
+    run only from the dev server ("plots", "dest") until a step index is shipped for this game
+    (scan_steps.cpp: StepsRefresh and GameDestinations need steps.txt), so play is unchanged.
+  - Test plan (Claude, with the player's OK, the game at any save in Kirkwall): dev.py da2 plots
+    -> a count of a few hundred plots and GUID keys (if the keys are not GUIDs, the key offset +8
+    is wrong); dev.py da2 dest -> tags such as and111cr_lirene that match the journal's open
+    quests in plots.txt. A crash or "read failed" -> stop, note it, look again in Ghidra.
+
 ## Resources
 
 Accessibility search, 2026-11-18 (nothing found):
@@ -236,6 +252,32 @@ Each decision with its reason, so it is not reopened by accident.
 
 ## Proven facts
 
+- Plot data (2026-11-30, from the files): campaign_base\data\designerplots.erf (443 named
+  plt_*.plo), designerconversations.erf (682 CONV, names hashed), designerareas.erf (189 named
+  .are), designercreatures / designerplaceables (UTC / UTP V3.28, names hashed) are ERF V3.0
+  with zlib, not encrypted (flags 0x20000000). Unnamed files are named by FNV-1 64 of the lower-
+  case "name.ext" (proven on plt_mag000pt_otl_debug.plo = 0x1cad3c26ab653c3a); conversations are
+  ".cnv" (qun131_taskmaster.cnv found). .plo (GFF V4.0 PLOT): 13000 GUID, 13001 title, 13002
+  name, 13005 / 13008 parent name / GUID, 13300 journal entries (SIMP: 13200 flag number, 13303
+  text, 13306 PFLG {13100 GUID, 13101 flag} related flags, 13320 ASIS assist {13321 tag, 13322
+  2 on / 0 off / 1 off}), 13501 COMP computed flags 256+ with PFLG conditions. CONV: 30001
+  starts, 30002 lines (30202 condition / 30203 action PLOT {30400 GUID, 30401 flag, 30402
+  value}, 30204 children LINK {30100 line}). UTC: ConversationResR (label cut at 16), Tag,
+  LocName. TLK V0.5 (HTLK, Huffman; tlk5.py): campaign_base_ru-ru.tlk 104 756 strings, patch
+  _p.tlk 25, core_ru-ru.tlk 20 928. Example and100pt_tranquility: entry 0 marks and111cr_lirene
+  and the door dae110ip_at_and_shop, entry 2 removes both and marks gen00fl_anders.
+- Plot flags and quest targets (Ghidra 2026-11-30 on DragonAge2.dump.exe, the Steam build; NOT
+  proven live): PartyPlots_SetFlag 0x6D9FA0 (guid, flag, value, ...), called by the SetPlot
+  command 0x552FE0 with ECX = *(*(*(*(0xD54494) + 0x100) + 0x80) + 0x2B8) (plot manager). Flags
+  0..127 as bits in four dwords at entry + 4; PartyPlots_FindEntry 0x6D5620 returns node + 0x24
+  of the manager's hash map (head *(mgr + 0x28), size *(mgr + 0x2C), node +0 next; key wstring
+  at node + 8 HYPOTHESIS); plot resources at mgr + 0x90, 0x14 each. Assist: count 0x6AE870
+  (field 0x3408), tag 0x6AE8C0, kind 0x6AE9B0; kind 2 -> Journal_AddDestination 0x68A5B0, 0 and
+  1 -> 0x689570. GetJournal 0x5A6D40 with ECX = *(0xD54494) (the game's call 0x6D9FEC) returns
+  *(module + 0x3D4). Journal_Refresh 0x667380: std::map at journal + 0x194, head *(journal +
+  0x1AC), size *(journal + 0x1B0); node +0 left, +4 parent, +8 right, +0xC key (tag), +0x28 value
+  with the GUID vector *(node + 0x34) .. *(node + 0x38) (0x1C each), nil byte +0x41; it switches
+  on every loaded object with the tag (vtable +0x18C).
 Each fact with how it was proven (file and line, log line, in-game test).
 
 - Decrypted exe (2026-11-25 18:43): pe-sieve 0.4.1.1 /pid /imp 3 /dmode 1 on the running

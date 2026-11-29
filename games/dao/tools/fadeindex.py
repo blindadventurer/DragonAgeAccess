@@ -61,6 +61,15 @@ ISLANDS = [
     ('cir340ar_fade_templar_night', 'Кошмарный сон храмовника'),
     ('cir350ar_fade_weisshaupt', 'Крепость Вейсхаупт'),
     ('cir360ar_sloth_demon', 'Святая святых'),
+    # Companions' nightmares (Fade map pin names, single player talk table 318279...).
+    ('cir361ar_alistair', 'Кошмарный сон Алистера'),
+    ('cir362ar_dog', 'Кошмарный сон собаки'),
+    ('cir363ar_leliana', 'Кошмарный сон Лелианы'),
+    ('cir365ar_morrigan', 'Кошмарный сон Морриган'),
+    ('cir366ar_oghren', 'Кошмарный сон Огрена'),
+    ('cir368ar_sten', 'Кошмарный сон Стэна'),
+    ('cir369ar_wynne', 'Кошмарный сон Винн'),
+    ('cir370ar_zevran', 'Кошмарный сон Зеврана'),
 ]
 # Goals, in order. give: done when the form is on the panel. boss: done when the quest is
 # completed or its journal text holds the marker (the island's DONE flag text).
@@ -83,6 +92,25 @@ GOALS = [
      'Главный враг острова: демон гордыни. Он убегает через мышиную нору, за ним нужно следовать. Здесь пригодятся все облики.'),
     ('cir300ar_fade', 'boss', 'cir300pt_raw_fade', 'Ты победил их', 'cir300cr_desire_demon_boss',
      'Главный враг острова: демонесса желания за дверью для духов, в центре Первозданной Тени.'),
+    # companion: done when the companion's quest is completed, its text holds the marker
+    # (the RETURNS_TO_PARTY flag's text), or the quest is not in the journal (not in the
+    # party). Each nightmare opens after the two island demons next to it (GameBanshee).
+    ('cir361ar_alistair', 'companion', 'cir300pt_fade_alistair', 'Вы вызволили Алистера', 'cir300cr_goldanna',
+     'Освободите Алистера из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir362ar_dog', 'companion', 'cir300pt_fade_dog', 'Вы обнаружили свою собаку', '',
+     'Освободите пса из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir363ar_leliana', 'companion', 'cir300pt_fade_leliana', 'Вы освободили Лелиану', 'cir300cr_lelianas_mother',
+     'Освободите Лелиану из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir365ar_morrigan', 'companion', 'cir300pt_fade_morrigan', 'Вы освободили Морриган', 'cir300cr_flemeth',
+     'Освободите Морриган из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir366ar_oghren', 'companion', 'cir300pt_fade_oghren', 'Вы спасли Огрена', 'cir300cr_og_dwarf1',
+     'Освободите Огрена из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir368ar_sten', 'companion', 'cir300pt_fade_sten', 'Стэн, кажется, понимал', 'cir300cr_beresaad1',
+     'Освободите Стэна из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir369ar_wynne', 'companion', 'cir300pt_fade_wynne', 'Винн пленил кошмар', 'cir300cr_dead_apprentice',
+     'Освободите Винн из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
+    ('cir370ar_zevran', 'companion', 'cir300pt_fade_zevran', 'Зевран вновь переживал', 'cir300cr_zev_torture_1',
+     'Освободите Зеврана из кошмара: поговорите с теми, кто там, и одолейте демона. Освобождённые спутники помогут против демона праздности.'),
     ('*', 'rewards', '', '', '',
      'Перед демоном праздности соберите все эссенции: каждая навсегда добавляет единицу к характеристике, после Тени сюда не вернуться.'),
     ('cir360ar_sloth_demon', 'boss', 'cir300pt_fade', 'Демон праздности побежден', 'cir300cr_sloth_demon',

@@ -32,6 +32,10 @@ struct RawObject {
     // Placeables: the catalogue Appearance (row of placeable_types.gda); 0 unknown.
     // Origins: u16 at +0x4F0 (proven 2026-11-24 on four objects of Circle Tower level 2).
     unsigned short appearance = 0;
+    // The id of the area object it belongs to (Origins: +0x254, read by COMMAND_GETAREA
+    // 0x655000). An area list (Redcliffe village) keeps its houses loaded at overlapping
+    // coordinates; this tells them apart. 0 unknown.
+    unsigned area = 0;
     // The object is in play. False for objects switched off by the designers or a
     // plot: reserve waves, ambushes, people of a later scene, companions parked
     // outside the party, chargen fake heroes.

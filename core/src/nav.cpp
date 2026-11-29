@@ -597,6 +597,24 @@ bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
             if (bestCell[c] >= 0) sides[k].push_back({c, bestCell[c]});
     }
     std::vector<int> jumpFrom(passages.size(), -1), jumpTo(passages.size(), -1);
+    // Every region with ground within 3 m of a jump's object can use it, not only the
+    // nearest cell's (Raw Fade 2026-11-26: the portal at (68.0,135.3) had a pocket of a few
+    // cells beside it as its nearest region, and the hero's region never reached it).
+    std::vector<std::vector<int>> jumpFroms(passages.size());
+    auto regionsNear = [&](double x, double y, double range) {
+        std::vector<int> out;
+        int r0, c0;
+        if (!CellOf(x, y, r0, c0)) return out;
+        int m = (int)std::ceil(range / g_grid.cell);
+        for (int r = r0 - m; r <= r0 + m; ++r)
+            for (int c = c0 - m; c <= c0 + m; ++c) {
+                if (r < 0 || c < 0 || r >= rows || c >= cols) continue;
+                int i = r * cols + c;
+                if (comp[i] < 0 || std::hypot((double)(r - r0), (double)(c - c0)) * g_grid.cell > range) continue;
+                if (std::find(out.begin(), out.end(), comp[i]) == out.end()) out.push_back(comp[i]);
+            }
+        return out;
+    };
     std::vector<int> wallPassage(g_walls.size(), -1);  // wall index -> its passage
     for (size_t k = 0; k < passages.size(); ++k)
         if (!passages[k].jump && passages[k].wall >= 0 && passages[k].wall < (int)g_walls.size())
@@ -604,6 +622,7 @@ bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
     for (size_t k = 0; k < passages.size(); ++k)
         if (passages[k].jump) {
             jumpFrom[k] = regionAt(passages[k].at.x, passages[k].at.y, 3.0);
+            jumpFroms[k] = regionsNear(passages[k].at.x, passages[k].at.y, 3.0);
             jumpTo[k] = regionAt(passages[k].to.x, passages[k].to.y, 3.0);
         }
     // Breadth first over regions: fewest passages.
@@ -626,7 +645,7 @@ bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
                 if (goal[to]) reached = to;
             };
             if (p.jump) {
-                if (jumpFrom[k] != c) continue;
+                if (std::find(jumpFroms[k].begin(), jumpFroms[k].end(), c) == jumpFroms[k].end()) continue;
                 go(jumpTo[k], p.at);
                 // Landing inside a fire wall (worn fire form, p.need has it): every side
                 // of that wall is reached from the landing.
@@ -710,6 +729,11 @@ bool NavPlan(double px, double py, double tx, double ty, unsigned excludeId,
                     if (p.jump) {
                         l += L" jump to (" + Num(p.to.x) + L"," + Num(p.to.y) + L") regions " +
                              std::to_wstring(jumpFrom[k]) + L" -> " + std::to_wstring(jumpTo[k]);
+                        if (jumpFroms[k].size() > 1) {
+                            l += L" (usable from";
+                            for (int r : jumpFroms[k]) l += L" " + std::to_wstring(r);
+                            l += L")";
+                        }
                         if (p.toWall >= 0) l += L", lands in wall " + std::to_wstring(p.toWall);
                     } else {
                         l += p.wall >= 0 ? L" wall " + std::to_wstring(p.wall) : L" in place half " + Num(p.half);

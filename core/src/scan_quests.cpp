@@ -107,6 +107,7 @@ void PollQuests(void* movie, DWORD now, bool force) {
         g_questBaseline = false;
         g_questSeen.clear();
     }
+    StepsRefresh(now, force);  // the game's plot flags (scan_steps.cpp), same 2 s
     std::vector<Quest> fresh;
     std::wstring active;
     if (!ReadQuests(movie, fresh, active)) return;
@@ -129,6 +130,31 @@ void PollQuests(void* movie, DWORD now, bool force) {
         if (!q.completed) changed.push_back(&q);
     }
     g_quests.swap(fresh);
+    // A step of the active quest done (its flags or its module's moved): once the party
+    // is back in play (a conversation ends, a new area loads), say where to go next.
+    static DWORD s_announceAt = 0;
+    bool loc = LocGuideOn();  // Redcliffe: the location guide says its own next step
+    if (loc) {
+        s_announceAt = 0;
+        LocGuideTick(movie, now);
+    }
+    if (!loc && g_questBaseline && !g_questActive.empty()) {
+        std::wstring pre = Lower(g_questActive).substr(0, 3);
+        if (pre == L"gen" || pre == L"lit" || pre == L"mnp") pre.clear();
+        std::vector<std::wstring> fam;
+        LoadGuide();
+        if (g_guide.ok) fam = QuestFamily(Lower(g_questActive));
+        for (const Quest& q : g_quests)
+            if (q.parent == g_questActive) {
+                auto more = QuestFamily(Lower(q.resref));
+                fam.insert(fam.end(), more.begin(), more.end());
+            }
+        if (StepNews(fam, pre)) s_announceAt = now + 2500;
+    }
+    if (s_announceAt && (int)(now - s_announceAt) >= 0) {
+        s_announceAt = 0;
+        AnnounceNextStep(movie);
+    }
     if (!g_questBaseline) {
         g_questBaseline = true;
         std::vector<std::wstring> lines{L"quests baseline: " + std::to_wstring(g_quests.size()) + L" plots, active " + active};
@@ -137,6 +163,13 @@ void PollQuests(void* movie, DWORD now, bool force) {
                             L" upd=" + (q.updated ? L"1" : L"0") + L" \"" + q.name + L"\"");
         LogLines(lines);
         return;
+    }
+    // More than three quests at once is the journal filling in after a load or a hot
+    // reload (2026-11-27 02:16: the first read gave 11 plots, the next one 21, and all ten
+    // were read out), not the story: taken silently.
+    if (changed.size() > 3) {
+        LogLine(L"quests: " + std::to_wstring(changed.size()) + L" changed at once, taken silently");
+        changed.clear();
     }
     for (const Quest* c : changed) {
         // pointers into the old vector are gone after the swap: find by resref
@@ -198,14 +231,14 @@ void LoadGuide() {
         auto f = SplitW(line, L'\t');
         if (f.empty() || f[0].empty() || f[0][0] == L'#') continue;
         ++n;
-        if (f[0] == L"P" && f.size() >= 3) {
+        if (f[0] == L"P" && f.size() >= 3) {  // (S: plot flag tag area how)
             g_guide.parent[f[1]] = f[2];
             g_guide.kids[f[2]].push_back(f[1]);
         } else if (f[0] == L"R" && f.size() >= 3) {
             g_guide.areas[f[1]].insert(f[2]);
             g_guide.known.insert(f[2]);
         } else if (f[0] == L"S" && f.size() >= 5) {
-            g_guide.setters[f[1]].push_back({f[3], f[4]});
+            g_guide.setters[f[1]].push_back({f[3], f[4], _wtoi(f[2].c_str())});
             g_guide.tagAreas[f[3]].push_back(f[4]);
             g_guide.known.insert(f[4]);
         } else if (f[0] == L"L" && f.size() >= 4) {
@@ -278,6 +311,13 @@ std::wstring CatalogueArea(void* movie) {
         GfxCall(movie, "DAOAccess.Val", {path}, &v);
         std::wstring lv = Lower(v);
         log += FromUtf8(path) + L"=" + v + L" ";
+        // The Fade map keeps its last place after the Fade (2026-11-26: back in the tower the
+        // guide still thought it was in the Sloth demon's sanctum): only inside the Fade.
+        bool fadePath = std::string(path).find("FadeMap") != std::string::npos;
+        if (fadePath && g_fadeArea.empty()) continue;
+        // The world map's place is the region's first area (cir200ar_tower_level_1 for the
+        // whole tower): the objects' own tags (GuideArea) know better, so it comes last.
+        if (std::string(path).find("PrimaryMap") != std::string::npos) continue;
         if (found.empty() && !lv.empty() && g_guide.known.count(lv)) found = lv;
     }
     if (log != lastLog) {
@@ -287,11 +327,61 @@ std::wstring CatalogueArea(void* movie) {
     return found;
 }
 
-void AddQuestGuide(void* movie, std::vector<Entry>& all) {
+// Another room: by the engine's area objects when both are known (proven 2026-11-27 in
+// Redcliffe, objects.h RawObject::area), else by the path grid the point stands on.
+bool OtherRoom(const Player& p, const Entry& e) {
+    if (g_heroArea && g_heroArea != 0xFFFFFFFFu && e.area && e.area != 0xFFFFFFFFu) return e.area != g_heroArea;
+    const void* here = NavGridAt(p.x, p.y);
+    const void* g = NavGridAt(e.x, e.y);
+    return here && g && g != here;
+}
+
+// The area the index knows for the hero's room prefix ("arl110" -> arl110ar_chantry).
+std::wstring HeroRoomArea() {
+    if (g_heroRoomPrefix.size() < 6) return L"";
+    std::wstring best;
+    for (const std::wstring& a : g_guide.known)
+        if (a.compare(0, 6, g_heroRoomPrefix) == 0 && (best.empty() || a < best)) best = a;
+    return best;
+}
+
+// The exit here on the way into the room where the object tagged `tag` stands: the area
+// sharing the tag's first six letters, reached through the index's exits (the chantry ->
+// the village -> the smithy: the chantry's own door).
+const Entry* RoomDoor(const Player& p, const std::vector<Entry>& all, const std::wstring& tag) {
+    std::wstring t = Lower(tag);
+    if (t.size() < 6 || g_guideArea.empty()) return nullptr;
+    std::unordered_map<std::wstring, std::wstring> first{{g_guideArea, L""}};
+    std::vector<std::wstring> queue{g_guideArea};
+    for (size_t i = 0; i < queue.size() && i < 400; ++i) {
+        auto it = g_guide.links.find(queue[i]);
+        if (it == g_guide.links.end()) continue;
+        for (auto& l : it->second) {
+            if (first.count(l.second)) continue;
+            std::wstring ex = i == 0 ? l.first : first[queue[i]];
+            first[l.second] = ex;
+            if (l.second.compare(0, 6, t, 0, 6) == 0) {
+                for (const Entry& e : all)
+                    if (e.kind == L"exit" && Lower(e.tag) == ex && !OtherRoom(p, e)) return &e;
+                return nullptr;
+            }
+            queue.push_back(l.second);
+        }
+    }
+    return nullptr;
+}
+
+void AddQuestGuide(void* movie, const Player& p, std::vector<Entry>& all) {
     LoadGuide();
     if (!g_guide.ok) return;
     std::wstring cur = movie ? CatalogueArea(movie) : L"";
+    if (cur.empty()) cur = HeroRoomArea();  // the room of an area list (Redcliffe's houses)
     if (cur.empty()) cur = GuideArea(all);
+    if (cur.empty() && movie) {  // last: the world map's place (the region's first area)
+        std::wstring v;
+        GfxCall(movie, "DAOAccess.Val", {"WorldMap.PrimaryMap.PlayerLocation.AreaTag"}, &v);
+        if (g_guide.known.count(Lower(v))) cur = Lower(v);
+    }
     if (cur.empty()) return;
     if (cur != g_guideArea) {
         if (!g_guideArea.empty()) g_guideFrom = g_guideArea;
@@ -301,9 +391,12 @@ void AddQuestGuide(void* movie, std::vector<Entry>& all) {
         LogLine(L"guide area " + cur + L" (from " + g_guideFrom + L")" + (fresh ? L", first visit" : L""));
     }
     g_guideHints.clear();
+    // A location with a hand-made walkthrough (Redcliffe): no guessed mentions there, its
+    // steps fill Задания (scan_locguide.cpp). The area above is still needed for it.
+    if (LocGuideOn()) return;
     std::unordered_set<std::wstring> taken;
     for (const Entry& e : all)
-        if (e.kind == L"mention" || e.kind == L"quest" || e.kind == L"giver") taken.insert(e.id);
+        if (e.kind == L"quest") taken.insert(e.id);  // name mentions and givers are judged below
     // Ways out of here: the first exit on the shortest way to every area.
     std::unordered_map<std::wstring, std::wstring> firstExit;  // area -> exit tag here
     std::unordered_map<std::wstring, int> dist{{cur, 0}};
@@ -318,30 +411,83 @@ void AddQuestGuide(void* movie, std::vector<Entry>& all) {
             queue.push_back(l.second);
         }
     }
+    // Rooms: an area list (Redcliffe village) keeps its houses loaded as other path grids
+    // round (0,0), so their people are listed 480 m away (2026-11-27: Teagan in the chantry
+    // was the step while the party stood at the village gate). Such a person is reached
+    // through the door here whose destination area shares the tag's first six letters
+    // (arl110cr_teagan -> arl110ar_chantry).
+    auto otherRoom = [&](const Entry& e) { return OtherRoom(p, e); };
+    auto roomDoor = [&](const std::wstring& tag) { return RoomDoor(p, all, tag); };
+    auto kindOk = [](const Entry& e) {
+        return e.kind == L"person" || e.kind == L"extra" || e.kind == L"object" || e.kind == L"loot" ||
+               e.kind == L"exit" || e.kind == L"creature" || e.kind == L"giver";  // Murdock is a giver
+    };
+    bool live = StepsLive();
     std::vector<Entry> add;
     std::wstring log;
     for (const Quest& q : g_quests) {
         if (q.completed || q.name.empty()) continue;
         std::wstring title = QuestTitle(q), prefix = Lower(q.resref).substr(0, 3);
         auto fam = QuestFamily(Lower(q.resref));
-        // People and objects here that move this quest on.
+        // The quest's own module for the live steps: generic prefixes stand everywhere.
+        std::wstring module = prefix;
+        if (module == L"gen" || module == L"lit" || module == L"mnp" || module.compare(0, 2, L"zz") == 0) module.clear();
+        std::unordered_map<std::wstring, size_t> doors;  // door id -> index in add, for this quest
+        auto mention = [&](const Entry& e, int prio, const std::wstring& note) {
+            Entry m = e;
+            m.origin = e.kind;
+            m.kind = L"mention";
+            m.tag = title;
+            m.prio = prio;
+            m.note = note;
+            add.push_back(m);
+        };
+        // Who moves it on, through the door of their room when they stand in another.
+        auto place = [&](const Entry& e, int prio, const std::wstring& why) {
+            if (!otherRoom(e)) {
+                taken.insert(e.id);
+                mention(e, prio, L"");
+                log += L" " + q.resref + L":" + e.Key() + L"(" + std::to_wstring(prio) + why + L")";
+                return;
+            }
+            const Entry* door = roomDoor(e.tag);
+            if (!door) return;
+            auto d = doors.find(door->id);
+            if (d != doors.end()) {
+                if (add[d->second].prio <= prio + 1) return;
+                add[d->second].prio = prio + 1;
+                add[d->second].note = e.name;
+            } else {
+                doors[door->id] = add.size();
+                mention(*door, prio + 1, e.name);
+            }
+            log += L" " + q.resref + L":" + door->Key() + L"[" + e.name + L"](" + std::to_wstring(prio + 1) + why + L")";
+        };
+        // Live: every person or object here whose conversation, played with the game's
+        // flags as they are now, sets a step of this quest not set yet (scan_steps.cpp).
+        std::unordered_set<std::wstring> judged;  // tags the live steps decided
+        if (live)
+            for (const Entry& e : all) {
+                if (!kindOk(e) || e.id.empty() || taken.count(e.id) || e.extra.find(L"враг") != std::wstring::npos) continue;
+                std::wstring what;
+                int c = StepClass(e.tag, fam, module, &what, e.name);
+                if (c == -2) continue;
+                judged.insert(Lower(e.tag));
+                if (c < 0) continue;
+                place(e, c * 2, what);
+            }
+        // People and objects here that move this quest on (quests.txt), unless the live
+        // steps already judged their conversation or the step is done.
         for (const std::wstring& plot : fam) {
             auto it = g_guide.setters.find(plot);
             if (it == g_guide.setters.end()) continue;
             for (auto& s : it->second) {
-                if (s.second != cur) continue;
+                if (s.area != cur || judged.count(s.tag)) continue;
+                if (live && StepFlag(plot, s.flag) == 1) continue;
                 for (const Entry& e : all) {
-                    bool kindOk = e.kind == L"person" || e.kind == L"extra" || e.kind == L"object" ||
-                                  e.kind == L"loot" || e.kind == L"exit" || e.kind == L"creature";
-                    if (!kindOk || e.id.empty() || taken.count(e.id) || Lower(e.tag) != s.first) continue;
+                    if (!kindOk(e) || e.id.empty() || taken.count(e.id) || Lower(e.tag) != s.tag) continue;
                     if (e.extra.find(L"враг") != std::wstring::npos) continue;  // enemies are in Враги
-                    taken.insert(e.id);
-                    Entry m = e;
-                    m.origin = e.kind;
-                    m.kind = L"mention";
-                    m.tag = title;
-                    add.push_back(m);
-                    log += L" " + q.resref + L":" + e.Key();
+                    place(e, 12, L"");
                 }
             }
         }
@@ -366,12 +512,14 @@ void AddQuestGuide(void* movie, std::vector<Entry>& all) {
             if (e.kind != L"exit" || Lower(e.tag) != bestExit) continue;
             g_guideHints[q.resref] = L"выход «" + e.name + L"»";
             log += L" " + q.resref + L"->" + bestExit + L"->" + bestArea + L"(" + std::to_wstring(bestScore) + L")";
-            if (taken.count(e.id)) break;
+            // One exit may lead on for several quests (Broken Circle and its Litany both to
+            // the Harrowing chamber, 2026-11-26): each quest gets its own copy.
             taken.insert(e.id);
             Entry m = e;
             m.origin = e.kind;
             m.kind = L"mention";
             m.tag = title;
+            m.prio = 14;
             add.push_back(m);
             break;
         }

@@ -31,12 +31,34 @@ const Entry* Original(const Entry& m, const std::vector<Entry>& all) {
     return nullptr;
 }
 
+// The exit toward the area of one of the game's own targets of quest q (Plot Assist,
+// GameDestinations), when that target is not on this map; its owner's name after "там".
+const Entry* GameTargetDoor(const Player& p, const std::vector<Entry>& all, const Quest& q, const std::wstring& title) {
+    static Entry s_door;
+    for (const GameDest& g : GameDestinations()) {
+        if (g.plot != Lower(q.resref) && g.title != title) continue;
+        bool here = false;
+        for (const Entry& e : all)
+            if (!OtherRoomEntry(e) && (Lower(e.tag) == g.tag || Lower(e.objTag) == g.tag)) here = true;
+        if (here) continue;
+        for (const std::wstring& a : g.areas)
+            if (const Entry* d = ExitTowardArea(p, all, a)) {
+                s_door = *d;
+                if (!g.name.empty()) s_door.name += L", там " + g.name;
+                return &s_door;
+            }
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entry>& all) {
     std::vector<Entry> out;
     DWORD now = GetTickCount();
     if (movie) PollQuests(movie, now, false);
+    // A location with a hand-made walkthrough (Redcliffe, 2026-11-28): its steps only.
+    if (LocGuideOn()) return LocTaskList(p, all, false);
     // Only the quest made active in the journal (player 2026-11-26: "только когда мы
     // через журнал сделали задание активным"): it, its sub-quests when it is a parent,
     // and in the Fade the Fade guide when the active quest is one of the Fade's.
@@ -76,15 +98,19 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
     for (const Quest* q : quests) {
         if (fadeGuide && fadeFamily(*q)) continue;  // the Fade guide's items above
         std::wstring title = QuestTitle(*q);
+        // Order: the game's own map marker; then the guide's mentions by priority (people
+        // whose conversation moves the quest on now, the door to their room, static
+        // setters, name mentions, the exit on the way on: Entry::prio), nearest first.
         const Entry* best = nullptr;
-        int bestRank = 99;
+        int bestRank = 1 << 20;
         double bestD = 1e18;
         for (const Entry& e : all) {
-            int rank = 99;
-            if (e.kind == L"quest" && (e.tag == q->name || e.tag == title)) rank = 0;            // map marker
-            else if (e.kind == L"mention" && e.tag == title && e.origin != L"exit") rank = 1;  // a step here
-            else if (e.kind == L"mention" && e.tag == title) rank = 2;                         // the way on
-            if (rank == 99) continue;
+            int rank = -1;
+            if (OtherRoomEntry(e) && !(e.kind == L"mention" && e.origin == L"exit")) continue;  // another house
+            if (e.kind == L"quest" && (e.tag == q->name || e.tag == title)) rank = 0;  // map marker
+            else if (e.kind == L"mention" && e.tag == title)
+                rank = 1 + e.prio * 2 + (e.origin == L"exit" && e.note.empty() ? 1 : 0);
+            if (rank < 0) continue;
             double d = Dist(p, e);
             if (rank < bestRank || (rank == bestRank && d < bestD)) { best = &e; bestRank = rank; bestD = d; }
         }
@@ -96,6 +122,11 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
             const Entry* o = Original(*best, all);
             t = o ? *o : *best;
             if (!o) { t.kind = best->origin; t.origin.clear(); }
+            if (!best->note.empty()) t.name += L", там " + best->note;  // the door to their room
+        } else if (const Entry* door = GameTargetDoor(p, all, *q, title)) {
+            // The journal keeps this quest's target in another area (Plot Assist, every area):
+            // the exit on the way there (2026-11-29).
+            t = *door;
         } else {
             if (fadeGuide) continue;  // in the Fade the guide's items say where to go
             t.kind = L"task";
@@ -106,6 +137,25 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
         }
         t.quest = q->resref;
         t.lead = L"Задание «" + title + L"»";
+        out.push_back(t);
+    }
+    // The game's markers of other open quests on this map (2026-11-29, Redcliffe: the markers
+    // on Murdock and Perth belong to "Деревня в осаде", a quest of another branch than the active
+    // "Эрл Редклифа", and were never listed; the guide sent the party to the smithy instead).
+    // A sighted player sees them on the map, so they follow the active quest's items.
+    for (const Entry& m : all) {
+        if (m.kind != L"quest" || OtherRoomEntry(m)) continue;
+        bool listed = false;
+        for (const Entry& t : out)
+            if (t.id == m.id) listed = true;
+        if (listed) continue;
+        const Entry* o = nullptr;
+        for (const Entry& e : all)
+            if (e.id == m.id && e.kind != L"quest" && e.kind != L"mention") { o = &e; break; }
+        Entry t = o ? *o : m;
+        if (!o) t.kind = L"note";
+        t.quest = L"mark:" + m.id;
+        t.lead = L"Метка задания «" + m.tag + L"»";
         out.push_back(t);
     }
     return out;
@@ -125,6 +175,7 @@ bool TaskAct(void* movie, const Entry& e, DWORD now) {
 // Home: a quest's journal text; a guide item's full line.
 bool TaskHome(const Entry& e) {
     if (e.quest.empty()) return false;
+    if (e.quest.compare(0, 4, L"loc:") == 0) return LocHome(e);
     if (const Quest* q = QuestByResref(e.quest)) {
         Speak(QuestText(*q), true);
         return true;

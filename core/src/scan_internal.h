@@ -39,6 +39,10 @@ constexpr DWORD kStuckMs = 3000;        // no movement this long while walking: 
 // conversation), extra (friendly, nothing to say: a статист), object.
 struct Entry {
     std::wstring kind, id, name, extra, tag;
+    // Catalogue entries (quest markers, givers): the engine object's own tag, which `tag`
+    // does not hold for them (a marker's tag is its quest's name). The location guide finds
+    // its targets by it (2026-11-29: Murdock was only a marker, so his step found no one).
+    std::wstring objTag;
     std::wstring origin;  // "mention" entries: the kind of the entry they copy
     unsigned short act0 = 0, act1 = 0;  // placeables: the game's two actions now
     double x = 0, y = 0;
@@ -54,6 +58,14 @@ struct Entry {
     // noPos for an item with no place (its note says why).
     std::wstring quest, lead, note;
     bool noPos = false;
+    // Quest guide mentions (AddQuestGuide): lower comes first in Задания. 0..11 a person
+    // or object whose conversation moves the quest on now (scan_steps.cpp, StepClass * 2)
+    // or the door to the room it stands in (+1); 12 a static setter from quests.txt; 14
+    // the exit on the way to an unvisited area of the quest (and name mentions).
+    int prio = 14;
+    // The area object it belongs to (RawObject::area; 0 unknown, catalogue entries get it
+    // from their engine object). Rooms of an area list differ by it.
+    unsigned area = 0;
     std::wstring Key() const {
         if (!quest.empty()) return L"task:" + quest;
         if (count > 1) return kind + L":g:" + name;
@@ -71,6 +83,7 @@ const Category kCats[] = {
     {L"Выходы", L"exit"},
     {L"Места", L"note"},
     {L"Задания", L"quest giver mention"},
+    {L"Новые задания", L""},  // quests not in the journal yet: who gives them (scan_steps.cpp)
     {L"Отряд", L"party"},
     {L"Враги", L"enemy"},  // live hostile creatures: ] and [ jump here
 };
@@ -110,6 +123,7 @@ extern size_t g_tAsked;
 constexpr unsigned kMaxObjectId = 8000;
 
 constexpr int kQuestCat = 7;           // "Задания"
+constexpr int kNewCat = 8;             // "Новые задания"
 constexpr double kEnemyRange = 40.0;   // ] / [ : enemies this close only (test 17:23: 55 soldiers
                                        // over the whole castle, [ jumped to one 115 m away)
 constexpr double kDoorNoteRange = 12.0;  // a door is labelled with the nearest map note this close
@@ -123,6 +137,8 @@ struct Quest {
 };
 extern std::vector<Quest> g_quests;
 extern std::wstring g_questActive;
+// A floating text holding word shown at or after tick since (menu.cpp).
+bool FloatySince(DWORD since, const std::wstring& word);
 extern std::unordered_map<std::wstring, std::wstring> g_questSeen;
 extern bool g_questBaseline;
 extern unsigned g_questStampNext;
@@ -173,7 +189,7 @@ constexpr double kLegReach = 1.5;  // metres: a leg's end this close counts as r
 extern std::unordered_set<std::wstring> g_reached;
 extern bool g_fadeLeg;
 
-constexpr int kEnemyCat = 9;
+constexpr int kEnemyCat = 10;
 
 struct Player { std::wstring id, name; double x = 0, y = 0, orient = 0; bool ok = false; };
 extern bool g_dumpPending;
@@ -207,7 +223,8 @@ struct Guide {
     std::unordered_map<std::wstring, std::wstring> parent;
     std::unordered_map<std::wstring, std::vector<std::wstring>> kids;
     std::unordered_map<std::wstring, std::unordered_set<std::wstring>> areas;
-    std::unordered_map<std::wstring, std::vector<std::pair<std::wstring, std::wstring>>> setters;  // plot -> (tag, area)
+    struct Setter { std::wstring tag, area; int flag = -1; };
+    std::unordered_map<std::wstring, std::vector<Setter>> setters;  // plot -> (tag, area, flag)
     std::unordered_map<std::wstring, std::vector<std::pair<std::wstring, std::wstring>>> links;    // area -> (tag, dest)
     std::unordered_map<std::wstring, std::vector<std::wstring>> tagAreas;  // exit / setter tag -> areas
     std::unordered_set<std::wstring> known;  // every area resref the index names
@@ -355,7 +372,9 @@ extern DWORD g_fadeHintAt;
 
 // The walk through passages (Ctrl+End in the Fade).
 struct FadeRun {
-    int stage = 0;  // 0 off, 1 to a passage, 2 form, 3 use, 4 after use, 5 last leg, 6 essence check
+    int stage = 0;  // 0 off, 1 to a passage, 2 form, 3 use, 4 after use, 5 last leg, 6 essence check,
+                    // 7 essence's form, 8 use the essence once the form took
+    DWORD usedAt = 0;  // when the essence was used (its bonus text comes after)
     Entry goal;
     bool useGoal = false;   // act on the goal on arrival (pedestal, essence)
     int goalNeed = 0;       // the form to wear for that (an essence the spirit sees)
@@ -411,6 +430,7 @@ void AddMentions(std::vector<Entry>& all);
 bool AreaOwnTag(const std::wstring& tag);
 void AddSpecials(std::vector<Entry>& all);
 bool Refresh(void* movie, DWORD now, Player& p, bool force);
+bool BuildWorld(void* movie, Player& p, std::vector<Entry>& all);
 std::wstring BlockerName(const NavBlocker& b);
 std::wstring BlockerText(const Player& p);
 void LegPoint(double& x, double& y);
@@ -437,7 +457,40 @@ std::wstring GuideArea(const std::vector<Entry>& all);
 int AreaNum(const std::wstring& a);
 std::vector<std::wstring> QuestFamily(const std::wstring& resref);
 std::wstring CatalogueArea(void* movie);
-void AddQuestGuide(void* movie, std::vector<Entry>& all);
+void AddQuestGuide(void* movie, const Player& p, std::vector<Entry>& all);
+// Live quest steps (scan_steps.cpp)
+void LoadSteps();
+void StepsRefresh(DWORD now, bool force);
+bool StepsLive();
+std::wstring PlotNameByGuid(const std::wstring& guid);
+std::wstring DestText();
+std::wstring PlotsText();
+// The game's own quest targets of every area (Plot Assist, plots.h): tag, its plot and quest
+// title, the areas the tag stands in (from steps.txt; empty when unknown).
+struct GameDest {
+    std::wstring tag, plot, title, name;  // name: its conversation owner's
+    std::vector<std::wstring> areas;
+};
+std::vector<GameDest> GameDestinations();
+bool StepNews(const std::vector<std::wstring>& family, const std::wstring& prefix);
+int StepClass(const std::wstring& tag, const std::vector<std::wstring>& family, const std::wstring& prefix,
+              std::wstring* what, const std::wstring& owner = L"");
+int StepFlag(const std::wstring& plotName, int flag);
+std::wstring StepsText(const std::wstring& prefix);
+void AnnounceNextStep(void* movie);
+std::vector<Entry> NewQuestList(void* movie, const Player& p, const std::vector<Entry>& all);
+// Rooms of an area list (scan_quests.cpp): e stands on another path grid than the hero;
+// the exit here into the room where the object tagged `tag` stands.
+bool OtherRoom(const Player& p, const Entry& e);
+// The room the hero stands in (scanner.cpp AddEngineObjects, from the leader's engine
+// object): its area object id (0 unknown) and the six-letter module prefix most of its
+// own objects' tags carry ("arl110" in the chantry); the .are resref the index knows
+// for that prefix, or empty.
+extern unsigned g_heroArea;
+extern std::wstring g_heroRoomPrefix;
+std::wstring HeroRoomArea();
+bool OtherRoomEntry(const Entry& e);
+const Entry* RoomDoor(const Player& p, const std::vector<Entry>& all, const std::wstring& tag);
 void SpeakQuestHint(void* movie, DWORD now, const wchar_t* prefix);
 CombatRead ReadCombat(void* movie, unsigned id);
 int Pct(double cur, double max);
@@ -511,6 +564,16 @@ void FadeTasks(void* movie, const Player& p, std::vector<Entry>& out);
 std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entry>& all);
 bool TaskAct(void* movie, const Entry& e, DWORD now);
 bool TaskHome(const Entry& e);
+// Location guide (scan_locguide.cpp, locguide.txt): a hand-made walkthrough of one location
+// (Redcliffe) by the game's live plot flags. On while the party is in a covered location;
+// then Задания and Новые задания hold only its steps (newOnes: side quests not taken yet).
+bool LocGuideOn();
+std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, bool newOnes);
+void LocGuideTick(void* movie, DWORD now);
+bool LocHome(const Entry& e);
+std::wstring LocGuideText();
+const Entry* ExitTowardArea(const Player& p, const std::vector<Entry>& all, const std::wstring& area);
+std::wstring LocSimText(const std::wstring& area, const std::wstring& flags);
 std::wstring FadeAttackRisk(void* movie, const Player& p, const Entry& e);
 bool FadeHint(void* movie, DWORD now);
 bool FadeNext(void* movie, DWORD now);

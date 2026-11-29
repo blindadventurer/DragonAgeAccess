@@ -97,11 +97,12 @@ std::wstring GridsText(const unsigned char* const* grids, int n, const void* bes
 }
 }  // namespace
 
-bool ReadNavGrid(double x, double y, NavGrid& g) {
-    const unsigned char* grids[64];
-    int n = ListGrids(grids, 64);
+namespace {
+// The grid the point (x, y) stands in: one with walkable ground near it, then the
+// bigger one. An area list (Redcliffe village and its houses) keeps several grids;
+// a point on another grid is in another room.
+const unsigned char* PickGrid(const unsigned char* const* grids, int n, double x, double y, GridHdr& bh) {
     const unsigned char* best = nullptr;
-    GridHdr bh{};
     long long bestScore = -1;
     for (int i = 0; i < n; ++i) {
         GridHdr h;
@@ -126,6 +127,22 @@ bool ReadNavGrid(double x, double y, NavGrid& g) {
             bh = h;
         }
     }
+    return best;
+}
+}  // namespace
+
+const void* NavGridAt(double x, double y) {
+    const unsigned char* grids[64];
+    int n = ListGrids(grids, 64);
+    GridHdr h{};
+    return PickGrid(grids, n, x, y, h);
+}
+
+bool ReadNavGrid(double x, double y, NavGrid& g) {
+    const unsigned char* grids[64];
+    int n = ListGrids(grids, 64);
+    GridHdr bh{};
+    const unsigned char* best = PickGrid(grids, n, x, y, bh);
     if (!best) return false;
     g.ox = bh.ox;
     g.oy = bh.oy;

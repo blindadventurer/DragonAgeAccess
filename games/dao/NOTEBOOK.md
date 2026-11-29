@@ -696,11 +696,115 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   spoken hints say "Задания, Enter". WhereNext stays only as that item's walk in the Fade
   (FadeNext); its frontier part outside the Fade is unused. End stays everywhere (walk
   without acting). Hot reloaded ~01:25, NOT tested by the player.
+  Raw Fade fix 2026-11-26 ~01:45 (player: "опять проблемы в первозданной тени"; dev server,
+  hero at (88.4,126.5)): the guide said for Йевена "дверь открывает только сюжет". Plan diag:
+  the Fade portal 25279 (cir300wp_portal_3_a, (68.0,135.3)) had as its nearest region a
+  pocket of a few cells beside it (region 20), not the hero's region 12, so 12 never reached
+  region 24 and on. Fix (nav.cpp NavPlan): a jump is usable from EVERY region with ground
+  within 3 m of its object ("usable from ..." in plan diag). Plan now 3 passages: portal
+  25279, portal 25278, spirit door 25254, then on foot to the boss; the dexterity essence
+  (151.4,140.7) became reachable too. Also: 25279's raw object name read garbage
+  ("re-ntuser-keyboard-l1-1-0ext-ms-") while the scanner said "Теневой портал"; passage
+  names now come from the scanner's entry (PassageName), else a word by tag. Dev "plan"
+  now prints the region graph whenever the full plan fails. Hot reloaded, NOT walked yet.
+  Essences for a form, fix 2026-11-26 ~02:05 (player in Weisshaupt: "гид пишет что в крепости
+  есть одна эссенция, но я не могу её забрать"): the will essence 25095 (90.9,40.8) reads
+  usable 0 without the spirit form (act 10, like the spirit doors), so NearestReward skipped
+  it and the line said "дойти не получается". Worse, ObserveRewards marked any unusable
+  essence taken: the log shows three spirit essences "taken (not usable)" the moment their
+  island loaded, never used: Darkspawn will (87.3,177.6) 15:40:49, Mage Asunder magic
+  (43.9,-10.2) 15:47:56, Raw Fade will (96.6,103.2) 01:33:52 (the two real ones, Mage
+  Asunder will 16:37 and Burning Tower magic 17:34, came after "fade wear 2" and an
+  interact). Fix: an unusable essence counts as taken only while the form it needs is worn
+  (g_fadeWorn from FadeForms); not in play still counts; a form's essence is a target
+  although unusable. The three keys were removed from fade_taken.txt (backup in the session
+  scratch). Now the guide's line: "Цель: эссенция силы воли, возьму в облике духа ... 26 м".
+  Hot reloaded, NOT walked yet. HYPOTHESIS: a taken spirit essence reads unusable even in
+  the spirit form (if not, a needless trip, then "Эссенция не взялась").
+  Essence taken but not counted, fix 2026-11-26 ~02:12 (player in Weisshaupt: "гид считает что
+  я не взял эссенцию воли, хотя я по звуку слышу что она взялась"; "в духа он сам не захотел
+  превращаться"). Log: 02:07:01 "fade wear 2" pressed as the walk started, use 0.5 s later
+  refused (mode 2, action 0), no "Обличье духа" floaty: the game ignored the press; the player
+  wore spirit himself (floaty 02:07:20), the guide's retry at 02:07:23 took it: floaty
+  "Постоянная прибавка к силе воли +1". PROVEN after the take: the essence object stays, in
+  play, usable 0, act 10/0 (as untaken without the form); its cir000ip_fade_spirit_fx
+  (25094) turned not in play. ObserveRewards returned early (Weisshaupt has under 10
+  placeables). Fix: an essence that needs a form is walked to first, then stage 7 puts the
+  form on there and stage 8 uses it once the panel shows it worn for 1.5 s (6 s at most, log
+  "fade essence use"); taken when a floaty "Постоянная прибавка" came after the use
+  (FloatySince, menu.cpp keeps the last 32 floaties); ObserveRewards judges essences present
+  even on small islands (only "gone" needs 10 placeables), and "unusable while its form is
+  worn" counts only after the form was worn 3 s (g_fadeWornAt). Hot reloaded: 02:10:28
+  "fade reward taken cir350...|90.9|40.8 (not usable)". Stages 7-8 NOT walked yet.
+  Litany step, fix 2026-11-26 ~03:05 (player: "гид врёт, литанию надо забрать с тела мага
+  Ниалла ... тело рядом, а гид ведёт в комнату истязаний"). quests.txt has no setter for it
+  (the Litany is an item in Niall's body, R areas cir210, cir240, cir300, cir360 only), so
+  only AddMentions could find it, and it dropped "Тело Ниалла": a body (creature 24923
+  cir230cr_nialls_body, extra тело) and a bodybag (loot 25077 gen_ip_bodybag) stand on one
+  spot and the name counted twice (a crowd). Fix: things with one name within 2 m count once;
+  the words тело, труп, останки, мешок, сумка need not appear in the quest text (the rest of
+  the name must). Now Задания: "Литания Адраллы: Тело Ниалла, 9 м" (the bodybag, Enter
+  searches it). Checked with dev "tasks", NOT taken by the player yet.
+  Quest guide after the Fade, fix 2026-11-26 ~02:55  Quest guide after the Fade, fix 2026-11-26 ~02:55 (player out of the Fade in "Комнаты
+  храмовников": "гид не хочет работать в реальном мире"). Cause: CatalogueArea took
+  WorldMap.FadeMap.PlayerLocation.AreaTag, which keeps the last Fade place (cir360ar_sloth_demon)
+  after the Fade (Area.ResRef and Area.Tag read empty here), so every quest said "здесь шага
+  нет". Fix: the Fade map's place counts only while g_fadeArea is set; the world map's place
+  (cir200ar_tower_level_1 for the whole tower) comes after the objects' tag vote (GuideArea).
+  Now "guide area cir230ar_tower_level_4", both Broken Circle and its Litany: "выход, Комната
+  для Истязаний, 40 м" (cir230ip_to_harrowing -> cir240ar_tower_harrowing). Also: one exit may
+  serve several quests (AddQuestGuide no longer gives an exit to the first quest only).
+  Checked with "dev.py dao tasks", NOT walked by the player yet.
+  Fade map lines fixed 2026-11-26 ~02:25  Fade map lines fixed 2026-11-26 ~02:25 (player: "поправь строки в выборе локаций на
+  пьедестале"). Log 02:14: the three companion pins read just "Кошмарный сон, можно перейти";
+  the hover caption PinName_mc was an 11th item "Кошмарный сон" (the list jumped); Mage
+  Asunder reads "Разрозненные маги" on the map (fade.txt says "Маг на той стороне"), so name
+  matching could miss it. Read live (dev "val", 02:22): WorldMap.FadeMap.Locations.N.AreaTag
+  = island areas, but all three companion pins AreaTag "Fade_Follower", Name "Кошмарный сон",
+  Tag wml_fad_comp_a / _b / _c (pin index = Locations index, pins_mc.pin<N>);
+  cir300pt_fade_portal.ncs ties comp_a/b/c to CIR_FADE_FOLLOWER_1/2/3 (a script variable, not
+  in the catalogue). Fix (menu.cpp + scan_fade.cpp): the hover caption is dropped; each pin
+  carries its AreaTag and Tag; the guide matches pins by tag (FadeMapAdvice(FadePin)); a
+  companion pin reads "Кошмарный сон спутника" until the mod learns whose it is: on arriving
+  in a cir36x area it reads WorldMap.LastClickedPinIndex -> Locations.N.Tag and saves
+  "wml_fad_comp_a|cir361ar_alistair" in scripts\DAOAccessade_pins.txt (log "fade pin ...");
+  then the pin reads "Кошмарный сон Алистера". For a companion goal with no learned pin the
+  advice is "выберите «Кошмарный сон спутника», курсор на нём..." on the first not-done one.
+  The dev server now also answers from an open full screen (DevPump in menu.cpp; the HUD
+  stops ticking under the Fade map) and has "val <path> [n]" (with * for the index).
+  Hot reloaded with the map open (so the guide state was empty: advice wrong until reopened),
+  NOT checked with the map reopened yet. HYPOTHESIS: LastClickedPinIndex still holds the pin
+  after the area load.
+  Companions' nightmares, goals added 2026-11-26 ~02:10  Companions' nightmares, goals added 2026-11-26 ~02:10 (player: "в тени можно ещё пробудить
+  наших сопартийцев до того как идти к демону праздности"). Facts: journal plots
+  cir300pt_fade_<companion> "Заблудившиеся в Тени: X" with "<emp>Освободить X</emp>" and a
+  RETURNS_TO_PARTY text (workade_plots.txt); open here for Алистер, Лелиана, Винн. GameBanshee
+  overview (read by a web-fetch agent): each nightmare opens after the two island demons
+  next to it; freed companions help against the Sloth demon; after the Sloth demon there is
+  no way back into the Fade. Areas cir361 Alistair, 362 dog, 363 Leliana, 365 Morrigan, 366
+  Oghren, 368 Sten, 369 Wynne, 370 Zevran (no file for Shale or Loghain here); Fade map pin
+  names from the single player talk table ("Кошмарный сон Алистера" 318279, "...Лелианы"
+  319423, "...Винн" 321029...). fadeindex.py: N lines for them and G kind "companion" (done =
+  quest completed, or the RETURNS text's first words in the journal, or no such quest in the
+  journal = not in the party), after the Raw Fade boss and before the essences sweep; target
+  the nightmare's main person (Goldanna, Leliana's mother, the dead apprentices, Flemeth, ...;
+  the dog's nightmare has none). Hot reloaded with fade.txt (log "19 goals, 15 islands"), NOT
+  tested: whether the pins read these names and whether the RETURNS words appear in the
+  journal text (HYPOTHESIS).
   Same night: the dexterity essence "не дойти" in the arena was right (the arena is a dead
   end left only by the pedestal; plan diag reached region 13 only); the guide line now names
   each essence left and why ("отсюда обратной дороги нет, только через теневой пьедестал",
   or the forms) and that the guide brings the party back before the Sloth demon.
-- Party selection v1 (2026-11-18 ~20:00, adding proven 21:37, see test log; player: only "Удалить все"
+- Next / previous character (2026-11-26 ~03:55, player: "когда нажимаем кнопку следующий
+  персонаж, сразу звучало его имя, а то читается много лишнего"; Broken Circle finished
+  before). Log 03:51:44 (inventory): after "press _level0.charSelect_mc.NextButton_mc" the
+  watched texts read the old character's mana first, then "Винн", health, mana, fatigue,
+  armour, defence, attack, damage, approval (all queued). Fix (menu.cpp, shared): a press of
+  charSelect_mc.NextButton_mc / PreviousButton_mc opens a 2 s window in which only
+  charSelect_mc.Name_mc's new text is spoken, at once (interrupt); the other changes are
+  only logged. Hot reloaded, NOT tested. Dragon Age II: same paths unknown there (no effect
+  unless it has charSelect_mc).
+- Party selection v1 (2026-11-18 ~20:00- Party selection v1 (2026-11-18 ~20:00, adding proven 21:37, see test log; player: only "Удалить все"
   and "Принять" readable): the PartyPicker screen now starts with one item per
   candidate from the game mode's own list: "Морриган, уровень 6, в отряде /
   не в отряде, закреплён сюжетом, 2 из 5"; Enter adds or removes ("В отряде:
@@ -892,6 +996,187 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     before. Log "guide catalogue <path>=<value> ... -> <area|none>" once per change,
     which shows which field holds the .are resref. Walks with no path grid now log
     "nav: no grid at x y in "<area>", walking straight".
+  - Live steps v1 (player 2026-11-27: "не понимает как выполнять задание в редклифе ...
+    научить наш гид постоянно следить за текущим заданием и определять шаг"; chose the
+    following guide over a quick fix). In Redcliffe at the gate the guide had listed
+    "Банн Теган, не дойти, 485 м": Teagan of the chantry, an interior loaded as another grid
+    (Proven facts, Redcliffe village), while the real step was Tomas, 30 m away, whose talk
+    sets a flag with no journal text. Built for both games 2026-11-27 ~02:15, hot reloaded
+    into Origins, checked by Claude with the dev server: Задания "Задание «Эрл Редклифа»:
+    Томас, 30 м впереди". NOT tested by the player.
+    - games\dao\tools\stepindex.py -> games\dao\data\steps.txt (1.4 MB, shipped like quests.txt
+      by deploy.ps1 and make_release.ps1; sources games\dao\work\sp = the campaign extract,
+      copied there from an old scratchpad, and games\dao\work\ep1, with QI_TLK as for
+      questindex.py): 862 plots (G idx GUID name journal-flags), 709 conversations that set
+      a plot flag (D dialogue owner-tags starts), 81 431 lines (N id E/R cond act kids).
+    - core\src\plots.h + games\dao\src\plots.cpp ReadPlotFlags (Proven facts, Live plot
+      flags); Dragon Age II stub (false: steps off there).
+    - core\src\scan_steps.cpp: StepsRefresh every 2 s from PollQuests (log "steps: flags
+      plot:flag+ ..." on every change); StepClass plays the owner's conversation with the
+      live flags (first start that holds, every reply that holds, after a reply the first
+      NPC line that holds; flags 256+ and unknown plots hold) and ranks what it would set
+      and is not set: 0 a journal step of the quest family, 1 another flag of the family, 2
+      a flag of a plot of the quest's module (first 3 letters; not gen / lit / mnp; not
+      talked_to / ambient / post_plot / autoss plots).
+    - AddQuestGuide (now takes the Player): live mentions prio 2*class; a person on another
+      path grid (NavGridAt, new per game in navgrid.cpp) is reached through the exit here
+      whose L-link destination shares the tag's first 6 letters ("Церковь, там Банн Теган",
+      prio +1), else dropped; quests.txt setters (prio 6) only for tags the live steps did
+      not judge and steps not set yet; the guide exit prio 8. TaskList: marker, then prio,
+      then distance.
+    - When a flag of the active quest's family or module gets set, 2.5 s later (back in
+      play) the mod says "Шаг задания выполнен. Дальше: <item>, N м, <direction>. Задания,
+      Enter" (log "steps: next ..."). NOT heard yet.
+    - Journal fill after a load or hot reload (first read 11 plots, next 21, all ten read
+      out 02:16:30): more than 3 changed quests in one poll are taken silently.
+    - Dev server: steps [prefix] (live flags, * = journal step), step <tag> (class and
+      moves for the active quest), tasks (from a fresh world read).
+    - Known limits: steps made by scripts, cutscenes and fights are not in steps.txt (the
+      quests.txt setters, markers and exits still cover them); conditions on flags 256+
+      count as holding, so a person may be listed whose talk is gated by a script check;
+      paid DLC conversations are encrypted (no steps there).
+  - Live steps v2 (player 2026-11-27 ~03:10: "гид вообще не работает, он сработал
+    только на томасе и все, теперь вообще какую-то ерунду показывает"). Log: after Tomas
+    and the cutscene the party stood in the chantry, and the guide said "Шаг задания
+    выполнен. Дальше: Двин, 3 м", then Оуэн 4 м, a tavern militiaman 20 м: people of other
+    houses at the same coordinates (the path grids overlap round (0,0), so NavGridAt
+    could not tell them apart), and the guide area stayed the village. Fixes, hot
+    reloaded 03:20-03:35, checked with the dev server in the chantry:
+    - rooms by the engine's area object (Proven facts, Object rooms): Entry::area,
+      g_heroArea / g_heroRoomPrefix (log "room: hero area object N, prefix P"),
+      OtherRoom by area ids (grids only as fallback); the scanner's categories leave out
+      entries of other rooms; Задания skip markers of other rooms; the guide area is
+      the hero's room first (HeroRoomArea, log "guide area arl110ar_chantry").
+    - RoomDoor walks the index's exits: from the chantry to Murdock in the village or
+      Owen in the smithy it is the chantry's own door ("выход, Деревня, там Мердок").
+    - finer order (StepClass): 0 journal step of the active quest family, 1 its other
+      flags or a step of an open module quest whose heading names the person ("Поговорить
+      с Мердоком." of equip_militia), 2 journal step of an open module quest, 3 its other
+      flags, 4 a side quest to take, 5 other module flags; static setters prio 12, the
+      guide exit and name mentions 14. Givers and name-mentioned people are judged too
+      (Murdock was skipped as both).
+    Result in the chantry: Задания "выход, Деревня, там Мердок, 20 м сзади"; Новые
+    задания lead through the same door. NOT tested by the player.
+  - Новые задания v1 (player 2026-11-27: "анализировать не попавшие к нам в журнал
+    задания и показывать в отдельной категории куда пойти чтобы взять сайд квесты"; chose
+    "here and other places"). Category 8 after Задания (Отряд 9, Враги 10 = kEnemyCat).
+    core\src\scan_steps.cpp NewQuestList: a quest not taken = a plot in memory with a title
+    and journal steps, none set, not in the journal, not one of the five origin stories
+    not played (b* modules), not prologue / finale (pre, cli, epi) unless there, not a
+    sub-quest of a quest not taken (quests.txt P). Givers = conversations that, played with
+    the live flags, set one of its journal steps (BuildGivers, cached per flag change: 709
+    conversations in 0-16 ms). Here: people and objects of this map, nearest first, a house
+    of this map through its door ("выход, Таверна, там Лойд"); other places: only
+    conversations that need no unreadable check (strict: flags 256+ fail), one item per
+    quest at its first giver, places of this module first, then visited, then the rest:
+    "Новое задание «X»: в местности «Y», Z" (Enter / End speak it). steps.txt now also has
+    plot titles (G field 6), area names (A lines, .are Name), owner areas and names (D
+    fields 5, 6; GFF3 CExoLocString read in stepindex.py locname). Dev: newq. Hot reloaded
+    2026-11-27 ~02:50, checked by Claude in Redcliffe: 44 items, here Лойд and Белла (tavern
+    door), Перт, Тайник, Теган and Кайтлин (chantry door); then Валена, the castle, the
+    Brecilian forest, Denerim, Orzammar. Still in the list though probably gated by the
+    story: "Спасти королеву", "Испытание веры", "Наковальня Пустоты". NOT tested by the
+    player. The chanter's board quests (a script, no conversation) are not listed.
+    v2 the same night (player: "не показывал задания к примеру денерим или орзамар пока мы
+    не в данной локации"): other places only of the current location, i.e. areas with the
+    same three-letter module as the guide area (arl: the village, its houses, the castle),
+    visited ones first; no guide area: none. Hot reloaded ~02:57, dev newq in Redcliffe:
+    8 items (the 6 here, Валена in the smithy, the castle's first floor). NOT tested by
+    the player.
+  - Location guide v1, Redcliffe (player 2026-11-28: "делать проводник по заданиям
+    охватывающий всю игру плохая идея, мы получаем массу мусора. давай сосредоточимся на
+    локации редклиф"). Built 2026-11-28; it never ran until 2026-11-29 (v2 below).
+    - Why: the generic guide (Live steps v1/v2, Новые задания) guessed steps by playing every
+      conversation with the live flags; in Redcliffe it named the wrong people (Двин, Оуэн in
+      the chantry) and listed cut content (the Shale plot arl100pt_activate_shale: the statue
+      is not in any Redcliffe .are, Shale became the Stone Prisoner DLC) and Jetta / widows /
+      chanter board noise.
+    - Data games\dao\data\locguide.txt (format in its header): 41 steps, main (always in
+      Задания) and side (Задания when the plot is in the journal, else Новые задания); each has
+      need / done conditions on plot flags (<128 only, read live), area prefixes (@arl190), the
+      targets by tag with the area they stand in, and one Russian line. Sources: flag names and
+      journal texts (tools\plots.py on work\sp\plt_arl*.plo), who sets each flag (steps.txt N
+      lines; scratch setters.py, gate.py), tags and positions (tools\aredump.py on arl*.are),
+      siege readiness from arl100pt_siege_prep.ncs (tools\ncsplot.py: READY_FOR_BATTLE 261 reads
+      equip_militia 28 and perth_ready 0, so "ready" = both).
+    - Story order in the file: Tomas, Teagan (prep:7); Murdock (talked_to:22), Owen
+      (equip_militia 2/3/5), Murdock again (28/4/6/7), Perth (perth_ready 0), "tell Perth or
+      Murdock you are ready" (prep:21); sides amulet (Hannah, Perth), oil (store barrel, Perth),
+      Dwyn, tavern drinks (drunk militia, Lloyd or Bella), Bevin (Kaitlyn, the dresser in her
+      house, Kaitlyn); night (Perth, then Murdock after siege:23); Teagan after the battle, the
+      mill, the ring (enter_castle 4); the windmill door, the secret passage, the main hall
+      (Connor; Jowan, gate lever, Valena as sides); Isolde's choice; Circle (Irving 4, Irving in
+      the hall 28) or Jowan; who goes to the Fade; the Fade demon (fade 14); Teagan (eamon 3);
+      the Urn outside Redcliffe (Genitivi in Denerim); the cure (eamon 12 -> 1); Eamon for the
+      Landsmeet (6); Valena / Owen after.
+    - HYPOTHESIS: the night order (first wave at the mill with Perth, then the square), whether
+      Teagan stands in the village after the battle, the Fade step's targets.
+    - Code core\src\scan_locguide.cpp: LocGuideOn (live flags and the guide area starts with
+      "arl"), LocTaskList (target here nearest; in another room or area the first exit on the
+      index's way there, "выход, Церковь, там Мать Ханна"; else a line), LocGuideTick (when an
+      open main step is done: "Шаг выполнен. Дальше: ..." 2.5 s later), LocHome (step line +
+      journal text). AddQuestGuide returns before its mentions while the guide is on.
+    - Checked offline (scratch sim.py on locguide.txt with the flags of the player's last play,
+      2026-11-27 03:48): Задания "Расскажите Мердоку, как дела с кузнецом Оуэном" and "Поговорите
+      с сэром Пертом"; Новые задания oil, tavern drinks, Kaitlyn. Also simulated: after Murdock and
+      Perth (ready + amulet), night, windmill, main floor, after Connor.
+    - Log lines: "locguide: N steps ...", "locguide: open main steps: ...", "locguide in <area>:
+      id=target ...", "locguide: main steps A -> B", "locguide: next ...". Dev: loc.
+    - Test plan (player, the Redcliffe save of 2026-11-27): Задания: first Мердок, second Сер Перт;
+      End to Murdock, talk; then Задания should name "ready" and Mother Hannah (if Perth asked
+      for amulets). Новые задания: масло, ополченцы в таверне, Кайтлин. After a step:
+      "Шаг выполнен. Дальше: ...".
+  - Location guide v2, 2026-11-29 (player: "в церкви он показывает, что нужно выйти, чтобы
+    поговорить с Мердоком ... когда мы выходим, гид упорно пытается ввести нас к кузнецу").
+    - Cause: LoadLoc took S lines only with 9 or more fields, they have 8: every step was
+      dropped (log "locguide: 0 steps for 1 location(s)", dev loc "guide off"), so Redcliffe ran
+      the old generic guide: in the chantry its door to Murdock, outside a name mention of the
+      smithy for the active quest "Эрл Редклифа". The offline sim of v1 was a separate Python
+      script and never ran the C++ loader. Fixed (>= 8), log now "locguide: 41 steps".
+    - The game's own markers join the guide (Proven facts, Plot Assist): an Entry of kind quest
+      now carries objTag (the engine object's tag, scanner.cpp, set when a raw object is already
+      a catalogue entry), so a step finds its target under the marker (HasTag); a marker here no
+      step leads to is listed after the main steps ("Метка задания «X»: ..."); log "locguide
+      markers in <area>: id[name]=step|extra" on every change. Outside Redcliffe Задания also
+      list markers of open quests other than the active one (scan_tasks.cpp).
+    - Spoilers out of the step lines (the player's rule 2026-11-29): no "с ночью начнётся бой",
+      "там Коннор", Isolde's three choices, Jowan's name, the gate lever's effect, the Landsmeet,
+      Bevin's hiding place, what the drinkers or Kaitlyn will say.
+    - Checked against the game: tools\assistcheck.py (every .plo assist that switches a tag on
+      has a step needing that flag and leading to that tag) found night2 leading to Murdock where
+      the game marks arl100cr_militia_1 (siege:23), and valena1 open in the castle without
+      Owen's request (find_valena:0): both fixed; perth_ready:1 / equip_militia:29 are set by the
+      Teagan talk that sets prep:7, which the steps need. tools\locsim.py: 25 story stages, each
+      opens the expected main step. Every stage flag has its setter in the files (tools\flagsetters.py
+      on steps.txt, tools\ncsplot.py on .ncs): prep:0 Tomas; prep:7 Teagan (also Murdock / Perth);
+      perth_ready:1 and equip_militia:29 the plot script arl100pt_siege_prep.ncs; talked_to:22 and
+      equip_militia:0 / 28 Murdock; equip_militia:2 Owen; perth_ready:0 Perth; prep:21 Perth or
+      Murdock; siege:23 knight_1 or militia_1 (night area arl101ar_redcliffe_night); siege:0 the
+      village script arl100ar_redcliffe_village.ncs; meet_at_mill:0 / 1, enter_castle:4 Teagan;
+      enter_castle:15 Connor; remove_demon:10 Isolde, :4 Irving in the tower (cir240_irving), :28
+      Irving in the castle; fade:11 Isolde or Irving; fade:14 the demon; contact_eamon:3 / 1 Teagan,
+      :12 urn200pt_temple.ncs, :6 Eamon. Still HYPOTHESIS: where Perth stands during the first wave.
+    - Live, hot reloaded 2026-11-29 23:38-23:50, dev server, the player's save outside the chantry
+      (prep 0 1 3 5 7 13 25, equip_militia 29, perth_ready 1, talked_to 1): Задания "Поговорите со
+      старостой Мердоком ...: цель задания «Деревня в осаде», Мердок, 27 м впереди", then Сер Перт
+      106 м; both markers "=step"; routes 29 m and 146 m; Новые задания: масло (лавка), ополченцы
+      (таверна), девушка (церковь). NOT tested by the player.
+    - The journal's targets of other rooms (GameDestinations, scan_steps.cpp: the tag's areas
+      from its conversation owners in steps.txt): a target of this location no open step leads to
+      and not loaded here is listed through the door on the way ("Метка задания «X»: выход, Y,
+      там Z"); log "dest:<tag>=step|extra" in the markers line. Here both targets are "=step".
+    - Outside Redcliffe (scan_tasks.cpp GameTargetDoor): a quest in Задания with no step on this
+      map gets the exit toward the area of its journal target ("Задание «X»: выход, Y, там Z").
+      NOT seen in play yet.
+    - The 25 stages run through the mod's own code in the game (dev "locsim", tools\locsim_live.py,
+      2026-11-30 ~00:10): all 25 open the expected main step. Dragon Age II builds (stub readers).
+    - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
+      кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
+      the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
+      ExitToward took only "exit" entries. Fixed (exit or object with the exit's tag) and the door
+      made the Owen step's first target (Enter on it = the talk through the door). Hot reloaded
+      00:31: in the chantry Задания "... выход, Деревня, там Кузница, 33 м", then Мать Ханна (game
+      marker, amulet). The walk to the door and the talk NOT tested yet.
   - File formats proven on the files 2026-11-24: .plo (GFF V4 PLTS) PLOT 3 name,
     13007 GUID, 13008 journal title, 13017 / 13025 parent name / GUID, flags 13000
     (13001 number, 13002 name, 13004 journal text, 13005 255 = defined flag);
@@ -1128,6 +1413,63 @@ Each decision with its reason, so it is not reopened by accident.
 
 ## Proven facts
 
+- Object rooms (Ghidra 2026-11-27, COMMAND_GETAREA 0x655000: the client object +0x254 is
+  the id of its area object; read live through the dev server the same night): in the
+  chantry the hero, Teagan's waypoints and the chantry's people had 64632, the tavern's
+  people 64883, Dwyn's house 64805, the village 64143, effects 0xFFFFFFFF. The area
+  object itself is not a client object (the lookup gives nothing), so its resref comes
+  from a vote: the six-letter module prefix most area-own tags of that room carry
+  ("arl110" -> arl110ar_chantry, 22 tags). objects.cpp RawObject::area.
+- Plot Assist, the game's quest markers (2026-11-29, .plo files and the live catalogue):
+  every journal flag of a .plo (FLAG struct) has 13018 = an area resref (often empty) and 13019
+  = a list of ASSI {13020 tag, 13021 255 = switch the marker on, 0 = off}. Example: equip_militia
+  29 "Поговорить с Мердоком" -> arl100cr_murdock 255; equip_militia 0 (Murdock sent you to Owen)
+  -> arl100cr_murdock 0 and no marker on Owen. The live result is Journal.PlotDestinations.N
+  {Object (the creature's id: 64457 = Murdock), Tooltip = the quest's title, ActiveQuest 0/1}
+  with ClientOptions.GameOptions.PlotAssist = 2; it holds markers of every open quest, not only
+  the active one (both here belong to "Деревня в осаде", the active quest was "Эрл Редклифа").
+  Only objects of the loaded area are listed. Not every step has a marker (Owen, Tomas, the
+  castle passage), so it checks and completes a hand-made guide rather than replacing it.
+  The journal keeps them for every area (Ghidra 2026-11-29, read live the same night):
+  - PartyPlots_SetFlag 0x75F7E0 (guid, flag, value, ...): for a flag below 128 being set it
+    walks the flag's assist list (count 0x75C920 = field 13019, tag 0x75C980, on/off 0x75CA20
+    = field 13021) and calls Journal_AddDestination 0x6F6130(tag, plot GUID 0x75C390 = field
+    13007) or Journal_RemoveDestination 0x6F58E0; the last plot removed clears the marker of
+    every object with the tag (vtable +0x184 = 0x69F1E0, byte object +0x259; +0x25A plot giver,
+    0x6979A0 names them "PlotDestination" / "PlotGiver").
+  - The journal: GetJournal 0x5D5810, called by the game with ECX = *(0xC327EC) (0x75F824),
+    = *(module + 0x490). Journal_Refresh 0x6F20E0 walks the map at journal + 0x118
+    (std::map<wstring tag, vector<wstring GUID>>: +4 head, +8 size; node +0 left, +4 parent,
+    +8 right, +0xC key, +0x28 vector with +4 first, +8 last, 0x1C a wstring; wstring +4
+    buffer inline while capacity +0x18 < 8, +0x14 length) and switches on the marker of every
+    loaded object with each tag; PlotDestinations (catalogue, journal + 0x16C) lists those of
+    this area.
+  - Read by the mod (games\dao\src\plots.cpp ReadPlotDestinations, game thread; dev "dest"),
+    2026-11-29 ~00:00 in the player's save: 5 targets, arl100cr_murdock (equip_militia),
+    arl100cr_perth (perth_ready), bhn000mn_pantry (bhn100pt_mother, left from the origin),
+    mn_bandits_2_1 (lot100pt_bandits2), orz100cr_entguard (orzpt_main). No crash, the game kept
+    answering.
+- Live plot flags (Ghidra 2026-11-27, read from outside the running game with
+  ReadProcessMemory the same night, scratch plotmem.py / plotnames.py): party =
+  *(*(0xC327EC)+0xD0)+0x58 (FUN_006a2cc0); PartyPlots = *(party+0x210); it is a
+  stdext::hash_map<wstring GUID, entry>: +8 list head (sentinel), +0xC count (973 in
+  the player's save, 597 match a campaign .plo GUID), +0x14 bucket vector, +0x20 mask.
+  List node: +0 next, +8 wstring key = the plot GUID in upper-case hex (buffer +0xC,
+  inline while capacity +0x20 < 8, length +0x1C), +0x24 index, +0x28 resource, +0x2C
+  four dwords = flags 0..127 as bits (FUN_0075bc70). Flags >= 256 are "defined" flags
+  computed by the plot's script (PartyPlots_GetFlag 0x75EA60 runs it through
+  0x75BEA0): not in memory. Proof: in Redcliffe before Tomas's talk the read gave
+  arl000pt_contact_eamon = TOLD_TO_CONTACT_EAMON, ENTERED_REDCLIFFE and
+  arl100pt_siege_prep empty; cir000pt_main matched the player's Circle Tower ending
+  (ALL_MAGES_DEAD, TEMPLARS_IN_ARMY, ULDRED_DEAD).
+- Redcliffe village (dev server 2026-11-27): the area list keeps its interiors
+  loaded as separate path grids round (0,0) (13 grids; the village 1012 x 1062 at
+  x 22..528), so the scanner lists the chantry's Teagan (arl110cr_teagan, (0.1,2.8))
+  and the tavern's people 480 m away, "не дойти". Arrival step: Tomas
+  (arl100cr_tomas, about 30 m from the arrival point; bridge trigger
+  arl100tr_tomas_bridge runs gen00tr_talk) talks and sets
+  arl100pt_siege_prep PC_BROUGHT_TO_TEAGAN (no journal text, so quests.txt has no
+  setter for it).
 - Fade passages (game files 2026-11-25, proven in the game the same day): a mouse hole,
   spirit door, Fade portal, stairs or jump door tagged X puts the party at the
   waypoint tagged X of the same area (.are WaypointList), not at the object of the
@@ -2142,6 +2484,18 @@ What went wrong and how to avoid it.
 
 ## Open questions
 
+- Gift kinds in the inventory (player 2026-11-26: "позже сделаем"). Facts read that night:
+  gift templates in designeritems.erf (core and single player) carry VarTable
+  APP_ITEM_MOTIVATION = motivations.gda row (1 животные, 2 вера, 3 слава, 4 добро, 5 жадность,
+  6 честь, 7 знания, 8 удовольствие, 9 власть); "Роза Орлея" (core tlk 359242) is
+  gen_im_gift_book2, BaseItem 109, motivation 4, Plot 0: an ordinary gift. Special gifts with
+  their own scene have motivation 0 (gen_im_gift_alistair_amulet, _alistair_rose (Plot 1,
+  base 50), armband, bracer, brclet, cake, dalish_gloves, dogbone...). Which motivations each
+  companion values lives in the scripts (no table found: follower .utc have no such var).
+  Plan: an offline index (tag -> motivation or "особый для X") read into the inventory line
+  ("Роза Орлея, подарок, добро"). Leliana gave +6 for "Амулет Церкви" then +1 for the rose
+  (04:07): diminishing returns or a weaker motivation, NOT settled.
+
 - Crashes (2026-11-17, Windows event log, all access violations inside
   DAOrigins.exe on a null pointer): 20:33 at 0x53CC40 (getter mov eax,[ecx+0xC],
   level-up screen), 20:45 and 20:46 at 0x86883C (right after "Продолжить", save
@@ -2487,3 +2841,22 @@ One line per in-game test: date, what was tested, result.
   the dev server, no other player action): new loader and core started, dev server
   answered; two hot reloads of the core (0.26 s stop, "Мод перезагружен" spoken); the
   spirit door cause found and fixed (Stages, Fade guide v1, Templar's Nightmare).
+- 2026-11-27 01:50-02:20 (player in Redcliffe at the gate, then Claude with the dev
+  server): Задания said "Банн Теган, не дойти, 485 м" (the chantry's Teagan). Live plot
+  flags read from outside, then inside the mod; after Live steps v1 (hot reloads 1 and 2):
+  Задания "Томас, 30 м впереди", step arl100cr_perth class 2. Player test of the walk to
+  Tomas and of "Шаг задания выполнен. Дальше" pending.
+- 2026-11-27 03:06-03:10 (player, Redcliffe): Tomas's talk worked; the guide announced
+  "Шаг задания выполнен. Дальше: Двин, 3 м" in the chantry and then named people of other
+  houses (Оуэн, a tavern militiaman). Player: "гид вообще не работает ... ерунду
+  показывает". Fixed as Live steps v2; in the chantry the dev server now gives "выход,
+  Деревня, там Мердок". Player test pending.
+- 2026-11-28 (Claude, offline, game closed): location guide v1 simulated on the flags of the
+  play above (Stages, Quest navigator, Location guide v1): Мердок and Сер Перт in Задания; no
+  in-game test yet.
+- 2026-11-29 23:26-23:50 (player left the game running outside the chantry; Claude with the dev
+  server): the location guide had loaded 0 steps; after the fix and three hot reloads Задания name
+  Murdock and Perth, matching the game's two markers (Stages, Location guide v2).
+- 2026-11-30 00:21-00:25 (player, Redcliffe, location guide v2): talked to Murdock; "Шаг выполнен.
+  Дальше: ... Оуэн" heard, with a wrong "дорогу туда не найти" (locked smithy door taken for no exit,
+  fixed 00:31); Perth talked to as well (perth_ready done).

@@ -14,4 +14,9 @@ void ScannerDumpObjects(void* movie);
 
 // Origins' Fade guide: the Fade map opened with these pin labels; returns the guide's
 // advice ("Гид: выберите «Горящая Башня»") and the pin's name, or empty.
-std::wstring FadeMapAdvice(const std::vector<std::wstring>& pins, std::wstring* pin);
+// A Fade map pin: its area tag (WorldMap.FadeMap.Locations.N.AreaTag), name, state words.
+struct FadePin { std::wstring tag, label, value, pinTag; };  // pinTag: Locations.N.Tag (wml_fad_...)
+std::wstring FadeMapAdvice(const std::vector<FadePin>& pins, std::wstring* pinTag);
+// A pin's name: the companions' nightmares are all "Кошмарный сон" on the map (player
+// 2026-11-26), so their own name ("Кошмарный сон Алистера") comes from fade.txt by tag.
+std::wstring FadePinName(const std::wstring& areaTag, const std::wstring& label, const std::wstring& pinTag);

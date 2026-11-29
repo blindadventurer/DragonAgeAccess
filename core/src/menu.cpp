@@ -27,6 +27,7 @@
 #include <unordered_set>
 #include <vector>
 #include "modlife.h"
+#include "devserver.h"
 #include "game.h"
 #include "gfx.h"
 #include "log.h"
@@ -75,6 +76,7 @@ struct Item {
     // ability and its upgrades), its place in tree order, and the words for its place.
     std::wstring chain, treeWords;
     int treeOrder = -1;
+    std::wstring areaTag, pinTag;  // Origins' Fade map pin: Locations.N.AreaTag and .Tag
 };
 
 enum AgentState { AGENT_NONE, AGENT_LOADING, AGENT_READY, AGENT_FAILED };
@@ -491,6 +493,13 @@ void AddPartyCandidates(void* movie, std::vector<Item>& items) {
 // между собой ... субтитры уже не читаются"), texts over objects (0, 4) and the
 // status line ("s"). Hit numbers (1, 2) and texts without letters are left out; the
 // same text again within 4 s is said once (several floaties can show one line).
+// The last floating texts with their tick, for FloatySince (scan_internal.h).
+std::vector<std::pair<std::wstring, DWORD>> g_floaties;
+void RememberFloaty(const std::wstring& text, DWORD now) {
+    g_floaties.push_back({text, now});
+    if (g_floaties.size() > 32) g_floaties.erase(g_floaties.begin());
+}
+
 void SpeakFloaties(void* movie, DWORD now) {
     std::wstring txt;
     if (!GfxCall(movie, "DAOAccess.FloatyTake", {}, &txt) || txt.empty()) return;
@@ -513,6 +522,7 @@ void SpeakFloaties(void* movie, DWORD now) {
         auto it = s_saidAt.find(text);
         if (spoken && it != s_saidAt.end() && (int)(now - it->second) < 4000) spoken = false;
         LogLine(L"floaty style " + style + L" id " + f[1] + L" \"" + text + L"\"" + (spoken ? L"" : L" (not spoken)"));
+        RememberFloaty(text, now);
         if (!spoken) continue;
         s_saidAt[text] = now;
         Speak(text, false);
@@ -573,6 +583,27 @@ void Scan(void* movie, MovieState& st, DWORD now) {
             }
         }
         items.push_back(it);
+    }
+    // Origins' Fade map: the hover caption is not a place (it read "Кошмарный сон" as an
+    // 11th item); each pin knows its area (pins_mc.pin<N> = WorldMap.FadeMap.Locations.N),
+    // which names the companions' nightmares and lets the guide find its island.
+    if (st.file == L"FadeMap") {
+        std::vector<Item> kept;
+        for (Item& i : items) {
+            if (i.path.find(L"PinName_mc") != std::wstring::npos) continue;
+            size_t at = i.path.find(L"pins_mc.pin");
+            if (at != std::wstring::npos) {
+                int n = _wtoi(i.path.c_str() + at + 11);
+                std::wstring tag, ptag, loc = L"WorldMap.FadeMap.Locations." + std::to_wstring(n);
+                GfxCall(movie, "DAOAccess.Val", {Utf8(loc + L".AreaTag")}, &tag);
+                GfxCall(movie, "DAOAccess.Val", {Utf8(loc + L".Tag")}, &ptag);
+                i.areaTag = tag;
+                i.pinTag = ptag;
+                i.label = FadePinName(tag, i.label, ptag);
+            }
+            kept.push_back(std::move(i));
+        }
+        items.swap(kept);
     }
     // Drop repeated paths (the agent dedupes too).
     {
@@ -750,6 +781,10 @@ bool IsWidget(const Item& it) { return it.kind != L"text"; }
 // Texts watched after a press: what changed on screen is read after the item.
 std::unordered_map<std::wstring, std::wstring> g_watchTexts;
 DWORD g_watchUntil = 0;
+// "Следующий" / "Предыдущий" character (charSelect_mc, inventory and record screens): for
+// 2 s only the new name is read, at once; the stats that change with it are left to the
+// list (player 2026-11-26: "сразу звучало его имя, а то читается много лишнего").
+DWORD g_charSwitchAt = 0;
 
 void SnapshotTexts(const MovieState& st, DWORD now) {
     g_watchTexts.clear();
@@ -1356,14 +1391,14 @@ void AnnounceScreen(void* movie, const MovieState& st, const wchar_t* why) {
     }
     // Origins' Fade map: the guide's island first (scanner.cpp FadeMapAdvice).
     if (st.file == L"FadeMap") {
-        std::vector<std::wstring> pins;
-        for (const Item& it : st.items) pins.push_back(it.label);
-        std::wstring pin, advice = FadeMapAdvice(pins, &pin);
+        std::vector<FadePin> pins;
+        for (const Item& it : st.items) pins.push_back({it.areaTag, it.label, it.value, it.pinTag});
+        std::wstring pinTag, advice = FadeMapAdvice(pins, &pinTag);
         if (!advice.empty()) {
             LogLine(L"fade map advice: " + advice);
             Speak(advice, spoken++ == 0);
-            for (size_t i = 0; i < st.items.size() && !pin.empty(); ++i)
-                if (st.items[i].label.compare(0, pin.size(), pin) == 0) { first = i; break; }
+            for (size_t i = 0; i < st.items.size() && !pinTag.empty(); ++i)
+                if (st.items[i].pinTag == pinTag) { first = i; break; }
         }
     }
     MoveTo(movie, st, first, why, spoken == 0);
@@ -1594,6 +1629,10 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
                 st.items[i - 1].kind == L"text")
                 say = st.items[i - 1].label + L", " + say;
             LogLine(L"text changed " + it.path + L" \"" + say + L"\"");
+            if (g_charSwitchAt && (int)(now - g_charSwitchAt) < 2000) {
+                if (it.path.find(L"charSelect_mc.Name_mc") != std::wstring::npos) Speak(say, true);
+                continue;
+            }
             Speak(say, false);
         }
     }
@@ -1842,6 +1881,9 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
             }
             bool ok = GfxCall(movie, "DAOAccess.Press", {Utf8(path)}, &r);
             LogLine(L"press " + path + L" -> " + (ok ? r : L"invoke failed"));
+            if (path.find(L"charSelect_mc.NextButton_mc") != std::wstring::npos ||
+                path.find(L"charSelect_mc.PreviousButton_mc") != std::wstring::npos)
+                g_charSwitchAt = now;
             if (r == L"picker") { g_pendingOpen = path; g_pendingOpenAt = now; }
             // Gifts (inventory): "gift\t<item>\t<companion>", or the hero selected.
             if (r.compare(0, 5, L"gift\t") == 0) {
@@ -2037,6 +2079,9 @@ void OnMovieAdvance(void* movie) {
         g_active = nullptr;
     }
     if (active == movie) RunActive(movie, st, now);
+    // The dev server waits on the scanner, whose HUD movie stops while a full screen (the Fade
+    // map) is open: the active screen answers then.
+    if (active == movie && st.agent == AGENT_READY && DevMode()) DevPump(movie);
     else if (!active && st.agent == AGENT_FAILED && !st.root.empty()) RunFocusManager(movie, st, now);
     // World scanner: lives in the always-present HUD movie, silent while a screen is active.
     if (IsScannerHost(st.file) && st.agent == AGENT_READY) ScannerTick(movie, now, active != nullptr);
@@ -2055,3 +2100,13 @@ void OnMovieAdvance(void* movie) {
         }
     }
 }
+
+namespace scan {
+// A floating text holding word shown at or after tick since (the Fade guide's proof that
+// an essence was taken: "Постоянная прибавка к ...").
+bool FloatySince(DWORD since, const std::wstring& word) {
+    for (const auto& f : g_floaties)
+        if ((int)(f.second - since) >= 0 && f.first.find(word) != std::wstring::npos) return true;
+    return false;
+}
+}  // namespace scan

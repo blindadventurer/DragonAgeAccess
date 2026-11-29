@@ -269,6 +269,15 @@ std::wstring PlaceableKind(const Entry& e) {
 
 // Adds the engine's own objects: people, usable objects, exits, items on the
 // ground. Catalogue entries with the same id (quest targets, party) win.
+unsigned g_heroArea = 0;
+std::wstring g_heroRoomPrefix;
+
+// An entry of another room of this area list (2026-11-27: in the chantry the guide named
+// Dwyn "3 м, сзади" and Owen "4 м": their houses lie at the same coordinates).
+bool OtherRoomEntry(const Entry& e) {
+    return g_heroArea && g_heroArea != 0xFFFFFFFFu && e.area && e.area != 0xFFFFFFFFu && e.area != g_heroArea;
+}
+
 void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
     std::vector<RawObject> objs;
     double t0 = NowMs();
@@ -277,6 +286,26 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
     if (PosOffset() < 0 && pl.ok) CalibratePos((unsigned)_wtoi(pl.id.c_str()), pl.x, pl.y);
     EnumObjects(objs, kMaxObjectId);
     g_tEnum = NowMs() - t0;
+    // The hero's room: the leader's area object, and the module prefix its own objects
+    // carry (votes of area-own tags, "arl110cr_teagan" -> "arl110").
+    {
+        unsigned heroId = (unsigned)_wtoi(pl.id.c_str());
+        unsigned heroArea = 0;
+        for (const RawObject& o : objs)
+            if (o.id == heroId) heroArea = o.area;
+        std::unordered_map<std::wstring, int> votes;
+        for (const RawObject& o : objs)
+            if (heroArea && o.area == heroArea && AreaOwnTag(o.tag)) votes[Lower(o.tag).substr(0, 6)]++;
+        std::wstring best;
+        int top = 0;
+        for (auto& kv : votes)
+            if (kv.second > top || (kv.second == top && kv.first < best)) { top = kv.second; best = kv.first; }
+        if (heroArea != g_heroArea || best != g_heroRoomPrefix)
+            LogLine(L"room: hero area object " + std::to_wstring(heroArea) + L", prefix " + best + L" (" +
+                    std::to_wstring(top) + L" tags)");
+        g_heroArea = heroArea;
+        g_heroRoomPrefix = best;
+    }
     g_tNames = 0;
     g_tAsked = 0;
     if (g_dumpPending && (int)(GetTickCount() - g_dumpAt) >= 0) {
@@ -335,6 +364,8 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
         }
         std::wstring id = std::to_wstring(o.id);
         if (known.count(id)) {
+            for (Entry& m : out)
+                if (m.id == id && m.objTag.empty()) m.objTag = o.tag;
             // A quest target or giver that is a creature keeps its catalogue entry, but
             // its hostility is asked like any creature's (the Sloth demon, see Entry::foe).
             if (kind == L"creature" && questKnown.count(id)) {
@@ -456,6 +487,13 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
         e.name = n;
         if (e.kind == L"object") e.kind = PlaceableKind(e);
         out.push_back(e);
+    }
+    // Every entry gets its engine object's room (catalogue entries share the object id).
+    std::unordered_map<std::wstring, unsigned> areaOf;
+    for (const RawObject& o : objs) areaOf[std::to_wstring(o.id)] = o.area;
+    for (Entry& e : out) {
+        auto a = areaOf.find(e.id);
+        if (a != areaOf.end()) e.area = a->second;
     }
     if (!woke.empty()) LogLine(L"scan woke:" + woke);
     static std::wstring s_lastSlept;
@@ -882,8 +920,18 @@ void AddMentions(std::vector<Entry>& all) {
     for (const Quest& q : g_quests)
         if (!q.completed && !q.desc.empty()) qs.push_back({QuestTitle(q), Words(q.desc), NameWords(q.desc)});
     if (qs.empty()) return;
-    std::unordered_map<std::wstring, int> seen;  // kind|lower name -> how many
-    for (const Entry& e : all) seen[e.kind + L"|" + Lower(e.name)]++;
+    // kind|lower name -> how many, things standing within 2 m of each other counted once
+    // (2026-11-26: "Тело Ниалла" is a body and a bodybag on one spot, and the Litany step
+    // was dropped as a crowd).
+    std::unordered_map<std::wstring, std::vector<std::pair<double, double>>> spots;
+    for (const Entry& e : all) {
+        auto& v = spots[e.kind + L"|" + Lower(e.name)];
+        bool same = false;
+        for (auto& q : v) same = same || std::hypot(q.first - e.x, q.second - e.y) < 2.0;
+        if (!same) v.push_back({e.x, e.y});
+    }
+    std::unordered_map<std::wstring, int> seen;
+    for (auto& kv : spots) seen[kv.first] = (int)kv.second.size();
     std::unordered_set<std::wstring> added;
     std::vector<Entry> add;
     for (const Entry& e : all) {
@@ -895,8 +943,13 @@ void AddMentions(std::vector<Entry>& all) {
         if (added.count(Lower(base))) continue;
         std::vector<std::wstring> nw;
         bool longWord = false;
-        for (const std::wstring& w : Words(base))
-            if (w.size() >= 3) { nw.push_back(w); longWord = longWord || w.size() >= 4; }
+        // Words that say what it is, not who: "Тело Ниалла" matches a text about Niall.
+        static const wchar_t* const kGeneric[] = {L"тело", L"труп", L"останки", L"мешок", L"сумка"};
+        for (const std::wstring& w : Words(base)) {
+            bool generic = false;
+            for (const wchar_t* g : kGeneric) generic = generic || Lower(w) == g;
+            if (w.size() >= 3 && !generic) { nw.push_back(w); longWord = longWord || w.size() >= 4; }
+        }
         if (nw.empty() || !longWord) continue;
         for (const QW& q : qs) {
             const std::vector<std::wstring>& pool = nw.size() == 1 ? q.names : q.words;
@@ -965,6 +1018,38 @@ void AddSpecials(std::vector<Entry>& all) {
 
 // Fresh positions every press; the order is rebuilt only when the snapshot is
 // old, the player moved, the area or the category changed, so paging is stable.
+// The world as the scanner lists it: catalogue, engine objects, mentions, the quest
+// guide and the area's own objects.
+bool BuildWorld(void* movie, Player& p, std::vector<Entry>& all) {
+    if (!ReadWorld(movie, p, all)) return false;
+    AddEngineObjects(movie, p, all);
+    Dedupe(all);
+    LabelDoors(all);
+    AddMentions(all);
+    AddQuestGuide(movie, p, all);
+    AddSpecials(all);
+    return true;
+}
+
+// A step of the active quest was just done (scan_quests.cpp PollQuests): its next step.
+void AnnounceNextStep(void* movie) {
+    Player p;
+    std::vector<Entry> all;
+    if (!BuildWorld(movie, p, all)) return;
+    for (const Entry& t : TaskList(movie, p, all)) {
+        if (t.quest != g_questActive) continue;
+        std::wstring say = L"Шаг задания выполнен.";
+        if (!t.noPos) {
+            std::wstring dir = Direction(p, t);
+            say += L" Дальше: " + KindWord(t) + NameWithState(t) + L", " + DistText(Dist(p, t)) +
+                   (dir.empty() ? L"" : L", " + dir) + L". Задания, Enter";
+        }
+        LogLine(L"steps: next " + t.Key() + L" \"" + say + L"\"");
+        Speak(say, false);
+        return;
+    }
+}
+
 bool Refresh(void* movie, DWORD now, Player& p, bool force) {
     std::vector<Entry> all;
     double t0 = NowMs();
@@ -986,7 +1071,7 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
     Dedupe(all);
     LabelDoors(all);
     AddMentions(all);
-    AddQuestGuide(movie, all);
+    AddQuestGuide(movie, p, all);
     AddSpecials(all);
     g_all = all;
     double total = NowMs() - t0;
@@ -999,9 +1084,11 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
     std::vector<Entry> fresh;
     if (g_cat == kQuestCat) {
         fresh = TaskList(movie, p, all);  // one item per quest, the guide first (scan_tasks.cpp)
+    } else if (g_cat == kNewCat) {
+        fresh = NewQuestList(movie, p, all);  // here first, then other places (scan_steps.cpp)
     } else {
         for (const Entry& e : all)
-            if (InCategory(e)) fresh.push_back(e);
+            if (InCategory(e) && !OtherRoomEntry(e)) fresh.push_back(e);  // houses at the same place
         if (g_cat != kEnemyCat) Fold(p, fresh);
     }
     std::wstring area;
@@ -1022,7 +1109,7 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
         g_dumpAt = GetTickCount() + 5000;
     }
     if (stale) {
-        if (g_cat != kQuestCat)  // Задания keep the guide's order
+        if (g_cat != kQuestCat && g_cat != kNewCat)  // Задания keep the guide's order
             std::sort(fresh.begin(), fresh.end(), [&](const Entry& a, const Entry& b) { return Dist(p, a) < Dist(p, b); });
         g_list.swap(fresh);
         g_snapAt = now;
@@ -1234,6 +1321,10 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
             Speak(L"Задания: открытых заданий нет", true);
             return;
         }
+        if (g_cat == kNewCat && g_list.empty()) {
+            Speak(StepsLive() ? L"Новые задания: ничего не найдено" : L"Новые задания: флаги сюжета не читаются", true);
+            return;
+        }
         Speak(std::wstring(kCats[g_cat].name) + L", " + std::to_wstring(g_list.size()), true);
         return;
     }
@@ -1258,7 +1349,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     } else if (rep) {
         if (shiftDown) SpeakParty(movie);
         else if (g_cb.in) SpeakCombatStatus(movie, now);
-        else if (g_cat == kQuestCat && !g_selKey.empty() && TaskHome(g_list[g_sel])) {}
+        else if ((g_cat == kQuestCat || g_cat == kNewCat) && !g_selKey.empty() && TaskHome(g_list[g_sel])) {}
         else SpeakEntry(p, L"repeat", movie);
     } else if (walk) {
         if (g_selKey.empty()) { Speak(L"Сначала выберите объект клавишами PageUp и PageDown", true); return; }

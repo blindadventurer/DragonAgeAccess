@@ -25,6 +25,10 @@ struct NavGrid {
 bool ReadNavGrid(double x, double y, NavGrid& g);
 // Every grid of the map: "N: *cols x rows x x0..x1 y y0..y1; ..." (* = current). Dev server.
 std::wstring NavGridsText(const void* current);
+// The game's grid object the point (x, y) stands in (nullptr: none). Two points on
+// different grids are in different rooms of one area list (Redcliffe village keeps its
+// houses loaded as grids round (0,0)). Cheap: no copy. Game thread.
+const void* NavGridAt(double x, double y);
 
 // ---- shared (core\src\nav.cpp)
 

@@ -104,6 +104,7 @@ bool ReadOne(unsigned id, RawObject* r) {
         r->sel23c = b[0x23C];
         r->sel23d = b[0x23D];
         r->inPlay = b[0x2C5] != 0;  // CCObject "active" byte (objects.h inPlay)
+        r->area = *(const unsigned*)(b + 0x254);  // its area object id (COMMAND_GETAREA 0x655000)
         void** ovt = *(void***)obj;
         void* plc = ((SlotFn)ovt[9])(obj);
         if (plc) {  // placeable
