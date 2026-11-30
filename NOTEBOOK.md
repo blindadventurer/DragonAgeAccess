@@ -62,6 +62,11 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-30 (goal 3 of ЦЕЛИ.txt, game closed): the location guide covers the Circle Tower
+  (games\dao\NOTEBOOK.md Stages, Location guide v5). Shared change: locguide.txt may hold
+  "G;<area prefix>;<why>" lines that hand areas to another guide; scan_locguide.cpp
+  LocHandedOver(), and TaskList (scan_tasks.cpp) gives the Fade guide's items there. Built for both
+  games; Dragon Age II has no locguide.txt, so nothing changes there. NOT tested in the game.
 - 2026-11-28 (player: "делать проводник по заданиям охватывающий всю игру плохая идея, мы
   получаем массу мусора. давай сосредоточимся на локации редклиф"): location guide v1, a
   hand-made Redcliffe walkthrough by the game's live plot flags (games\dao\NOTEBOOK.md Stages,
