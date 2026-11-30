@@ -1207,11 +1207,11 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       place pre100wp_meeting_player, pre100wp_from_tower, Lothering's mn_bears_attack and
       mn_bandits_2_*) is found among the engine objects of the hero's area by tag and listed as a
       place ("отметка"; StepItem, EnumObjects).
-    - Ostagar (pre, 22 steps): Alistair, Duncan, the gate to the Wilds (locked until Duncan sends
+    - Ostagar (pre, 27 steps): Alistair, Duncan, the gate to the Wilds (locked until Duncan sends
       you: X line), the blood and the treaties, the hut, Morrigan's escort, Duncan, the meeting, the
       tower, the beacon, the hut after the rescue, the road on; side: the kennel master's mabari
       (talk, muzzle, flower, back), the hungry prisoner (guard's food, the chest), Rigby's sack,
-      Jogby's body, Rigby's body, the Chasind signs, the ashes. Lothering (lot, 21 steps): the
+      Jogby's body, Rigby's body, the Chasind signs, the ashes. Lothering (lot, 22 steps): the
       tavern, then the road on; side: Sten (cage, the Revered Mother, key, talk), the chanter's
       board (bears, bandit gangs, the orphan's mother), Miriam, Barlin, Allison, Ser Donall, the
       Blackstone liaison, Patter.
