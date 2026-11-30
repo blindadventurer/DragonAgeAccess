@@ -1170,6 +1170,33 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       NOT seen in play yet.
     - The 25 stages run through the mod's own code in the game (dev "locsim", tools\locsim_live.py,
       2026-11-30 ~00:10): all 25 open the expected main step. Dragon Age II builds (stub readers).
+  - Location guide v3, goal 1 of ЦЕЛИ.txt (2026-11-30, game closed the whole time): the Redcliffe
+    guide checked against the IGN walkthrough (work\walkthrough 084-101, side quests 244 A Missing
+    Child, 265 Last Will and Testament, 267 Lost in the Castle) and the game files. Checks, all in
+    games\dao\tools, every one passing (exit code 0) on 2026-11-30:
+    - coverage.py arl <pages>: 50 mentions (names written capitalised mid-sentence that are words
+      of the location's tags, plus quest objects), all covered or skipped ("Location guide coverage
+      skips" below). Found and added 4 side steps: bevinchest (the sword chest upstairs, bevin 10
+      = PC_HAS_CHEST_KEY set by Bevin), berwick (arl150pt_loghain_spy, no journal entry, shown in
+      Новые задания without his secret), jetta (lite_kor_lastwill 2 cache found -> 1 / 4), dernal
+      (lite_fite_conscripts 0 -> his talk sets 5 / 9, Blackstone Irregulars).
+    - assistcheck.py arl: 15 Plot Assist markers covered; militia 29 and perth_ready 1 tied to the
+      murdock / perth steps by A lines (arl100pt_siege_prep.ncs sets them with prep 7).
+    - stagecheck.py arl: the 29 flags of the 25 stages (data\locstages.txt, moved out of
+      locsim.py) each have a setter (conversation or .ncs); siege 25 had none and was not needed:
+      taken out of the night stage.
+    - locsim.py arl: 25 stages open their expected main steps. locsim_live.py: not run (the game
+      was closed; it needs the dev build in a running game).
+    - reachcheck.py arl: 54 targets; found Dwyn's locked door (now "дверь придётся взломать или
+      выбить"), the smithy door locked until Owen's talk (X line), the Fade reached by no exit
+      (fade1 now needs @arl300) and two wrong Fade tags (connor_ambient1_1 / 2_1). The live part
+      (dev plan to every loaded target) not run: game closed.
+    - Built and installed with the game closed (deploy.ps1, 45 steps). Dragon Age II builds.
+    - Player test plan: in Redcliffe village with the chanter quest not done: Новые задания list
+      "В таверне сидит эльф-лучник..." (Berwick); after Bevin gives the key, Задания (side quest in
+      the journal) list the chest "на втором этаже дома Кайтлин", End walks through the house door
+      and up the stairs; with Rigby's cache from the Korcari Wilds Jetta is listed in the chantry.
+      Claude reads the log ("locguide in ...", "locguide markers in ...") afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1229,6 +1256,36 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     logged).
   - Log lines: "nav: route N legs, M m, ... (x,y)...", "nav: unreachable ...",
     "walk leg i of n", "nav: learned block at", "nav border blockers:", "where next:".
+## Location guide coverage skips
+
+Words of the IGN walkthrough that name something in a location the guide leaves out on purpose.
+games\dao\tools\coverage.py reads the lines "- skip <module> <word>: <reason>" below; every other
+mention must be a target of a step in data\locguide.txt.
+
+Redcliffe (arl):
+- skip arl party: arl200ip_party_inventory is the game's hidden storage for the party's gear in the castle, not a place to go
+- skip arl corpse: bodies of the dead (villagers, castle guards) and corpse-type enemies; they are loot in Добыча or foes in Враги
+- skip arl child: villagers' children and the old in the chantry are ambient people with no quest
+- skip arl old: ambient old villagers in the chantry, no quest
+- skip arl guard: castle guards and Isolde's guard come with the story scenes; no step leads to them
+- skip arl circle: the Circle mages in the main hall come with the circle2 / fade0 steps (Irving is the target)
+- skip arl mabari: dogs in the castle are enemies or ambient
+- skip arl enraged: enraged corpses are enemies of the night battle and the castle (Враги)
+- skip arl lesser: lesser rage demons are enemies in the castle (Враги)
+- skip arl archer: skeleton archers are enemies in the castle (Враги)
+- skip arl shambling: shambling corpses are enemies (Враги)
+- skip arl devouring: devouring corpses are enemies (Враги)
+- skip arl skeleton: a codex entry (arl210ip_codex_skeleton), found by the scanner like any codex
+- skip arl blight: a codex entry in the castle, found by the scanner
+- skip arl pile: piles of bones or junk, loot (Добыча)
+- skip arl filth: a pile of filth, loot (Добыча)
+- skip arl barrels: arl170ip_barrels are the general store's stacked barrels; the oil to examine is arl170ip_oil_barrel (step oil1)
+- skip arl amulet: the holy amulets are the amulet1 / amulet2 steps (Mother Hannah, Ser Perth); arl220ip_desk_amulet is a castle desk with loot
+- skip arl trap: Owen's trap door (arl120ip_trap_door) holds his stash; the walkthrough calls it useless, Owen opens it himself in a scene
+- skip arl board: the walkthrough's "floor board" is the same trap door in Owen's smithy
+- skip arl passage: the secret passage is the castle1 / castle2 steps (the windmill door, the dungeon door); arl210ip_sealed_passage is a sealed one in the dungeon
+- skip arl blackstone: the Blackstone Irregulars' errand in Redcliffe is the dernal step; their boxes are in other towns
+
 ## Resources
 
 Community, tools, dumps and documentation found for this game, one link each with

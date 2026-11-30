@@ -50,6 +50,9 @@ foreach ($g in Select-Games $Game) {
     # Location guide (games\<game>\data\locguide.txt, Origins only: Redcliffe).
     $loc = "$root\games\$g\data\locguide.txt"
     if (Test-Path $loc) { $files += @{ From = $loc; To = "$data\locguide.txt" } }
+    # Plot index of the game's quest markers (games\<game>\data\plots.txt, Dragon Age II only).
+    $pidx = "$root\games\$g\data\plots.txt"
+    if (Test-Path $pidx) { $files += @{ From = $pidx; To = "$data\plots.txt" } }
     # Exit watcher (Dragon Age II only, see build.ps1).
     $watch = "$root\build\$g\$($mod)Watch.exe"
     if (Test-Path $watch) { $files += @{ From = $watch; To = "$data\$($mod)Watch.exe" } }

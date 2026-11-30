@@ -1,0 +1,142 @@
+# Route check of a location guide (2026-11-30, goal 1 of ЦЕЛИ.txt), from the game files only:
+#   1. every step target tag stands in the .are of the area the step names (tag@area), or, with
+#      no area, in some .are of the module;
+#   2. a target in another area is reached from every area the step can be open in (its @ / !@
+#      conditions, else every area of the module in the index) by a chain of the index's exits
+#      (data\quests.txt L lines), and every exit of the chain is a real placeable or trigger with
+#      that tag in the .are of the area it leaves;
+#   3. every locked door on the chain (the .are InitialState 1 = Closed_Locked of
+#      statecnt_door / statecnt_areatransition, or the template's KeyRequired 1) is named in the
+#      step's text (how to get through: "дверь", "ключ", "кольц", "откройте", "взлом") or by an
+#      "X;<door tag>;<how>" line of locguide.txt.
+# The live part (dev "plan id" to every loaded target) needs the game; it is not run here.
+# usage (from games\dao): python tools\reachcheck.py <module> [more modules]
+# Exit code 0 when nothing fails.
+import sys, os, glob, collections
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gff3 import GFF
+import locsim
+sys.stdout.reconfigure(encoding='utf-8')
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+mods = [m.lower() for m in sys.argv[1:]] or ['arl']
+WAYS = ('двер', 'ключ', 'кольц', 'откройте', 'взлом', 'через')
+
+alias, steps = locsim.load_guide()
+notes = {}
+for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
+    if l.startswith('X;'):
+        f = l.rstrip('\n').split(';')
+        notes[f[1].lower()] = f[2]
+
+tpl_cache = {}
+def template(name):
+    if name not in tpl_cache:
+        p = os.path.join(ROOT, 'work', 'sp', name + '.utp')
+        try:
+            tpl_cache[name] = GFF(open(p, 'rb').read()).struct(0) if os.path.exists(p) else {}
+        except Exception:
+            tpl_cache[name] = {}
+    return tpl_cache[name]
+
+objs = {}  # area -> {tag: (kind, locked)}
+def area_objs(area):
+    if area not in objs:
+        d = {}
+        p = os.path.join(ROOT, 'work', 'sp', area + '.are')
+        if os.path.exists(p):
+            top = GFF(open(p, 'rb').read()).struct(0)
+            for lst, kind in (('PlaceableList', 'P'), ('TriggerList', 'T'), ('CreatureList', 'C'), ('WaypointList', 'W')):
+                for o in top.get(lst, []) or []:
+                    tag = (o.get('Tag') or '').lower()
+                    locked = False
+                    if kind == 'P':
+                        t = template((o.get('TemplateResRef') or '').lower())
+                        locked = o.get('InitialState') == 1 or t.get('KeyRequired') == 1
+                    d.setdefault(tag, (kind, locked))
+        objs[area] = d
+    return objs[area]
+
+links = collections.defaultdict(list)  # area -> [(exit tag, dest)]
+for l in open(os.path.join(ROOT, 'data', 'quests.txt'), encoding='utf-8'):
+    f = l.rstrip('\n').split('\t')
+    if f[0] == 'L' and len(f) >= 4:
+        links[f[1].lower()].append((f[2].lower(), f[3].lower()))
+
+def in_mod(a):
+    return any(a.startswith(m) for m in mods)
+
+mod_areas = sorted({a for a in links if in_mod(a)} | {d for a in links for _, d in links[a] if in_mod(d)})
+all_mod_are = [os.path.splitext(os.path.basename(p))[0] for m in mods for p in glob.glob(os.path.join(ROOT, 'work', 'sp', m + '*.are'))]
+
+def route(src, dst):
+    prev = {src: None}
+    q = collections.deque([src])
+    while q:
+        a = q.popleft()
+        if a == dst:
+            break
+        for ex, d in links.get(a, []):
+            if d not in prev:
+                prev[d] = (a, ex)
+                q.append(d)
+    if dst not in prev:
+        return None
+    path, cur = [], dst
+    while prev[cur]:
+        a, ex = prev[cur]
+        path.append((a, ex, cur))
+        cur = a
+    return list(reversed(path))
+
+def origins(s):
+    pos, neg = [], []
+    for tok in s[4].split(','):
+        alts = tok.split('|')
+        if len(alts) == 1 and alts[0].startswith('@'):
+            pos.append(alts[0][1:])
+        if len(alts) == 1 and alts[0].startswith('!@'):
+            neg.append(alts[0][2:])
+    out = [a for a in mod_areas if (not pos or any(a.startswith(p) for p in pos)) and not any(a.startswith(n) for n in neg)]
+    return out
+
+bad = checked = 0
+def fail(msg):
+    global bad
+    bad += 1
+    print('FAIL', msg)
+
+for s in steps:
+    tg = [t for t in s[6].split(',') if t and t != '-']
+    if not tg or not any(in_mod(t.split('@')[1]) if '@' in t else True for t in tg):
+        continue
+    mod_step = any((t.split('@')[1] if '@' in t else '').startswith(tuple(mods)) for t in tg) or \
+        any(m in s[4] for m in mods)
+    if not mod_step:
+        continue
+    for t in tg:
+        tag, _, area = t.lower().partition('@')
+        checked += 1
+        if area:
+            if tag not in area_objs(area):
+                fail('%s: %s not in %s.are' % (s[2], tag, area))
+                continue
+        else:
+            if not any(tag in area_objs(a) for a in all_mod_are):
+                fail('%s: %s in no %s area' % (s[2], tag, '/'.join(mods)))
+            continue  # no area: the target is where the party is (a fight, a scene)
+        for o in origins(s):
+            if o == area:
+                continue
+            r = route(o, area)
+            if r is None:
+                fail('%s: no way from %s to %s (%s)' % (s[2], o, area, tag))
+                continue
+            for a, ex, d in r:
+                if ex not in area_objs(a):
+                    fail('%s: exit %s of %s is not in its .are' % (s[2], ex, a))
+                    continue
+                kind, locked = area_objs(a)[ex]
+                if locked and ex not in notes and not any(w in s[7].lower() for w in WAYS):
+                    fail('%s: locked %s on the way %s -> %s, the step does not say how' % (s[2], ex, o, area))
+print('targets checked %d, failures %d' % (checked, bad))
+sys.exit(1 if bad else 0)

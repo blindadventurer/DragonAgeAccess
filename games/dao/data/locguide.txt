@@ -16,6 +16,10 @@
 #     found here wins, else the first one reached through the exits. "-" = no place (text only).
 #   Main steps are always in Задания; a side step is in Задания when its plot is in the journal,
 #   else in Новые задания.
+#   X;<door tag>;<how>   a door the .are keeps locked that the steps still lead through, and why
+#     that is fine (toolseachcheck.py accepts it).
+#   A;<plot>:<flag>;<step id>;<why>   a game marker (Plot Assist) switched on by that flag belongs to
+#     that step, which needs another flag set at the same moment (toolsssistcheck.py accepts it).
 
 M;arl;Редклиф
 
@@ -35,10 +39,17 @@ P;mill;arl100pt_meet_at_mill
 P;castle;arl100pt_enter_castle
 P;demon;arl200pt_remove_demon
 P;fade;arl300pt_fade
+P;spy;arl150pt_loghain_spy
+P;lastwill;lite_kor_lastwill
+P;conscripts;lite_fite_conscripts
 
 # ---- Arrival: Tomas at the bridge, then Teagan in the chantry.
 S;main;tomas;prep;!prep:0;prep:0;arl100cr_tomas@arl100ar_redcliffe_village;Поговорите с Томасом у моста
 S;main;teagan;prep;prep:0;prep:7|prep:2;arl110cr_teagan@arl110ar_chantry;Поговорите с банном Теганом в церкви
+
+X;arl100ip_door_owen;Owen opens it after the talk through it (the owen step says so); later steps (valena2, valena3) come after that talk
+A;militia:29;murdock;arl100pt_siege_prep.ncs sets equip_militia 29 together with prep 7 (Teagan sends you to Murdock and Perth)
+A;perth:1;perth;arl100pt_siege_prep.ncs sets perth_ready 1 together with prep 7
 
 # ---- The day before the attack (prep:7 = Teagan sent you to Murdock and Perth; prep:21 = the night came).
 S;main;murdock;prep;prep:7,!prep:21,!militia:2,!militia:3,!militia:5;talk:22;arl100cr_murdock@arl100ar_redcliffe_village;Поговорите со старостой Мердоком на площади у церкви, он командует ополчением
@@ -51,13 +62,17 @@ S;side;amulet1;amulet;amulet:1,!prep:21;amulet:2|amulet:3|amulet:0|amulet:5;arl1
 S;side;amulet2;amulet;amulet:2|amulet:3,!prep:21;amulet:0|amulet:5;arl100cr_perth@arl100ar_redcliffe_village;Вернитесь к сэру Перту с ответом матери Ханны
 S;side;oil1;oil;prep:7,!prep:21;oil:1|oil:0|oil:4;arl170ip_oil_barrel@arl170ar_general_store;В сельской лавке стоят бочонки с маслом. Осмотрите их
 S;side;oil2;oil;oil:1,!prep:21;oil:0|oil:4;arl100cr_perth@arl100ar_redcliffe_village;Расскажите сэру Перту о бочонках с маслом из лавки
-S;side;dwyn;dwyn;dwyn:3,!prep:21;dwyn:2|dwyn:1|dwyn:10;arl130cr_dwyn@arl130ar_dwyns_home;Уговорите дварфа-ветерана Двина помочь ополченцам. Он заперся у себя дома
+S;side;dwyn;dwyn;dwyn:3,!prep:21;dwyn:2|dwyn:1|dwyn:10;arl130cr_dwyn@arl130ar_dwyns_home;Уговорите дварфа-ветерана Двина помочь ополченцам. Он заперся у себя дома, дверь придётся взломать или выбить
 S;side;drinks0;drinks;prep:7,!prep:21;drinks:7|drinks:1|drinks:22;arl150cr_drunk_1@arl150ar_tavern;В таверне сидят ополченцы. Поговорите с ними
 S;side;drinks1;drinks;drinks:7,!drinks:22,!prep:21;drinks:1|drinks:9;arl150cr_lloyd@arl150ar_tavern;Уговорите кабатчика Лойда наливать ополченцам бесплатно
 S;side;drinks2;drinks;drinks:22,!prep:21;drinks:1;arl150cr_bella@arl150ar_tavern;Уговорите Беллу наливать ополченцам бесплатно
 S;side;bevin0;bevin;prep:0,!prep:21;bevin:1|bevin:2|bevin:6|bevin:27|bevin:29;arl110cr_kaitlyn@arl110ar_chantry;В церкви встревоженная девушка. Поговорите с ней
 S;side;bevin1;bevin;bevin:1|bevin:2,!prep:21;bevin:6|bevin:27;arl140ip_dresser_bevin@arl140ar_kaitlyn_home,arl140cr_bevin@arl140ar_kaitlyn_home;Поищите Бевина в доме Кайтлин
 S;side;bevin2;bevin;bevin:6|bevin:27;bevin:21|bevin:22|bevin:30|bevin:32;arl110cr_kaitlyn@arl110ar_chantry;Бевин нашёлся. Вернитесь к Кайтлин в церковь
+S;side;bevinchest;bevin;bevin:10,!bevin:11;bevin:11|bevin:24|bevin:21|bevin:22|bevin:30;arl140ip_chest_sword@arl141ar_kaitlyn_upstairs;У вас ключ, который дал Бевин. Им открывается сундук на втором этаже дома Кайтлин
+S;side;berwick;spy;prep:7,!prep:21;spy:2|spy:3|spy:4|spy:5|spy:6;arl150cr_berwick@arl150ar_tavern;В таверне сидит эльф-лучник, который держится особняком. С ним можно поговорить
+S;side;jetta;lastwill;lastwill:2,!lastwill:1,!lastwill:4;lastwill:1|lastwill:4;lite_red_jetta@arl110ar_chantry;Отдайте мешочек из Диких земель Коркари Джетте, она в церкви Редклифа
+S;side;dernal;conscripts;conscripts:0,!conscripts:2,!conscripts:7;conscripts:5|conscripts:9|conscripts:1|conscripts:2;lite_conscript_dernal@arl180ar_generic_cottage;Отнесите письмо о призыве Дерналу Гаррисону, он живёт в одном из домов Редклифа
 
 # ---- The night battle, area arl101ar_redcliffe_night (HYPOTHESIS: the first wave at the mill, then the square). siege:23 = second wave: the game marks arl100cr_militia_1 (.plo assist).
 S;main;night1;siege;prep:21,!siege:0,!siege:23;siege:23|siege:0;arl100cr_perth;Идёт бой. Сражайтесь рядом с сэром Пертом. Когда станет тихо, появится цель. Враги: клавиши ] и [
@@ -81,7 +96,7 @@ S;main;circle1;demon;demon:10,!demon:33;demon:4|demon:28;-;Отправляйт�
 S;main;circle2;demon;demon:4,!demon:28;demon:28;arl220cr_irving@arl220ar_castle_main_floor;Маги Круга ждут в главном зале замка. Поговорите с Первым чародеем
 S;main;circle3;demon;demon:33;demon:8|demon:21;arl100cr_isolde@arl220ar_castle_main_floor;Вернитесь к эрлессе Изольде в главном зале
 S;main;fade0;fade;demon:28|demon:21,!fade:11,!fade:0,!fade:1,!fade:2,!fade:16;fade:14;arl220cr_irving@arl220ar_castle_main_floor,arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с Первым чародеем или эрлессой Изольдой в главном зале
-S;main;fade1;fade;fade:11|fade:0|fade:1|fade:2|fade:16;fade:14;arl300cr_demon@arl300ar_fade,arl300cr_fake_connor@arl300ar_fade,arl300cr_eamon@arl300ar_fade,arl300cr_connor_ambient1@arl300ar_fade,arl300cr_connor_ambient2@arl300ar_fade;Вы в Тени. Ищите путь вперёд
+S;main;fade1;fade;fade:11|fade:0|fade:1|fade:2|fade:16,@arl300;fade:14;arl300cr_demon@arl300ar_fade,arl300cr_fake_connor@arl300ar_fade,arl300cr_eamon@arl300ar_fade,arl300cr_connor_ambient1_1@arl300ar_fade,arl300cr_connor_ambient2_1@arl300ar_fade;Вы в Тени. Ищите путь вперёд
 
 # ---- Earl Eamon: the cure, the Urn, the Landsmeet.
 S;main;cureplan;eamon;fade:14|demon:0|demon:19|demon:18|demon:20|demon:25|demon:32;eamon:3|eamon:12|eamon:1;arl110cr_teagan@arl220ar_castle_main_floor,arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с банном Теганом в главном зале замка

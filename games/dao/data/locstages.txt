@@ -1,0 +1,29 @@
+# Story stages of the location guides (tools\locsim.py, locsim_live.py, stagecheck.py).
+#   T;<module>;<stage name>;<area resref>;<flags set at this stage, comma>;<main steps open, space>
+#   Flags add up from stage to stage within a module. Aliases are locguide.txt P names.
+
+T;arl;arrival;arl100ar_redcliffe_village;eamon:0,eamon:9,eamon:14;tomas
+T;arl;after Tomas;arl110ar_chantry;prep:0;teagan
+T;arl;after Teagan;arl100ar_redcliffe_village;prep:1,prep:7,militia:29,perth:1;murdock perth
+T;arl;after Murdock;arl100ar_redcliffe_village;talk:22,militia:0;owen perth
+T;arl;Owen works;arl120ar_blacksmith;militia:2;militiaready perth
+T;arl;Murdock told;arl100ar_redcliffe_village;militia:28;perth
+T;arl;Perth ready;arl100ar_redcliffe_village;perth:0;ready
+T;arl;night;arl101ar_redcliffe_night;prep:21;night1
+T;arl;second wave;arl101ar_redcliffe_night;siege:23;night2
+T;arl;morning;arl100ar_redcliffe_village;siege:0;after
+T;arl;meet at mill;arl100ar_redcliffe_village;mill:0;mill
+T;arl;Isolde came;arl100ar_redcliffe_village;mill:1;ring
+T;arl;ring, village;arl100ar_redcliffe_village;castle:4;castle1
+T;arl;windmill;arl190ar_windmill;;castle2
+T;arl;dungeon;arl210ar_castle_dungeon;;castle3
+T;arl;main hall scene;arl220ar_castle_main_floor;castle:15;choice
+T;arl;chose Circle;arl220ar_castle_main_floor;demon:10;circle1
+T;arl;mages came;arl220ar_castle_main_floor;demon:4;circle2
+T;arl;ritual ready;arl220ar_castle_main_floor;demon:28;fade0
+T;arl;in the Fade;arl300ar_fade;fade:11;fade1
+T;arl;demon beaten;arl220ar_castle_main_floor;fade:14;cureplan
+T;arl;urn quest;arl220ar_castle_main_floor;eamon:3;urn
+T;arl;urn found;arl220ar_castle_main_floor;eamon:12;cure
+T;arl;cured;arl220ar_castle_main_floor;eamon:1;landsmeet
+T;arl;landsmeet;arl220ar_castle_main_floor;eamon:6;

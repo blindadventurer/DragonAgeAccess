@@ -1,64 +1,79 @@
-# Simulates games\dao\data\locguide.txt over the Redcliffe story stages (the rules of
-# core\src\scan_locguide.cpp): python tools\locsim.py data\locguide.txt (from games\dao).
-# Every stage flag has its setter in the game files (tools\flagsetters.py, tools\ncsplot.py, 2026-11-29).
-# Simulates locguide.txt (same rules as core\src\scan_locguide.cpp) over story stages.
-import sys
+# Simulates games\dao\data\locguide.txt over the story stages of data\locstages.txt (the rules
+# of core\src\scan_locguide.cpp) for one module or all. Every stage flag has its setter in the
+# game files (tools\stagecheck.py). Prefer tools\locsim_live.py, which runs the same stages
+# through the mod's own code in the running game.
+# usage (from games\dao): python tools\locsim.py [module ...]
+# Exit code 0 when every stage opens exactly its expected main steps.
+import sys, os
 sys.stdout.reconfigure(encoding='utf-8')
-alias={}; steps=[]
-for l in open(sys.argv[1],encoding='utf-8'):
-    l=l.rstrip('\n')
-    if l.startswith('P;'): _,a,r=l.split(';'); alias[a]=r
-    if l.startswith('S;'): steps.append(l.split(';'))
-def holds(cond, flags, area):
-    if cond=='-': return True
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+
+def load_guide():
+    alias, steps = {}, []
+    for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
+        l = l.rstrip('\n')
+        if l.startswith('P;'):
+            _, a, r = l.split(';')[:3]
+            alias[a] = r
+        if l.startswith('S;'):
+            steps.append(l.split(';'))
+    return alias, steps
+
+
+def load_stages(mods=None):
+    out = []
+    for l in open(os.path.join(ROOT, 'data', 'locstages.txt'), encoding='utf-8'):
+        l = l.rstrip('\n')
+        if not l.startswith('T;'):
+            continue
+        f = l.split(';')
+        if mods and f[1] not in mods:
+            continue
+        out.append((f[1], f[2], f[3], [x for x in f[4].split(',') if x], f[5].split()))
+    return out
+
+
+def holds(cond, flags, area, alias):
+    if cond == '-':
+        return True
     for tok in cond.split(','):
-        ok=False
+        ok = False
         for a in tok.split('|'):
-            neg=a.startswith('!'); a=a.lstrip('!')
-            if a.startswith('@'): v=area.startswith(a[1:])
+            neg = a.startswith('!')
+            a = a.lstrip('!')
+            if a.startswith('@'):
+                v = area.startswith(a[1:])
             else:
-                p,f=a.split(':'); v=(alias.get(p,p),int(f)) in flags
-            if v!=neg: ok=True; break
-        if not ok: return False
+                p, f = a.split(':')
+                v = (alias.get(p, p), int(f)) in flags
+            if v != neg:
+                ok = True
+                break
+        if not ok:
+            return False
     return True
-def opens(flags, area):
-    return [s[2] for s in steps if s[1]=='main' and holds(s[4],flags,area) and (s[5]=='-' or not holds(s[5],flags,area))]
-F=set()
-def add(*xs):
-    for x in xs:
-        p,f=x.split(':'); F.add((alias.get(p,p),int(f)))
-V='arl100ar_redcliffe_village'
-stages=[
- ('arrival', ['eamon:0','eamon:9','eamon:14'], V, ['tomas']),
- ('after Tomas', ['prep:0'], 'arl110ar_chantry', ['teagan']),
- ('after Teagan', ['prep:1','prep:7','militia:29','perth:1'], V, ['murdock','perth']),
- ('after Murdock', ['talk:22','militia:0'], V, ['owen','perth']),
- ('Owen works', ['militia:2'], 'arl120ar_blacksmith', ['militiaready','perth']),
- ('Murdock told', ['militia:28'], V, ['perth']),
- ('Perth ready', ['perth:0'], V, ['ready']),
- ('night', ['prep:21','siege:25'], 'arl101ar_redcliffe_night', ['night1']),
- ('second wave', ['siege:23'], 'arl101ar_redcliffe_night', ['night2']),
- ('morning', ['siege:0'], V, ['after']),
- ('meet at mill', ['mill:0'], V, ['mill']),
- ('Isolde came', ['mill:1'], V, ['ring']),
- ('ring, village', ['castle:4'], V, ['castle1']),
- ('windmill', [], 'arl190ar_windmill', ['castle2']),
- ('dungeon', [], 'arl210ar_castle_dungeon', ['castle3']),
- ('main hall scene', ['castle:15'], 'arl220ar_castle_main_floor', ['choice']),
- ('chose Circle', ['demon:10'], 'arl220ar_castle_main_floor', ['circle1']),
- ('mages came', ['demon:4'], 'arl220ar_castle_main_floor', ['circle2']),
- ('ritual ready', ['demon:28'], 'arl220ar_castle_main_floor', ['fade0']),
- ('in the Fade', ['fade:11'], 'arl300ar_fade', ['fade1']),
- ('demon beaten', ['fade:14'], 'arl220ar_castle_main_floor', ['cureplan']),
- ('urn quest', ['eamon:3'], 'arl220ar_castle_main_floor', ['urn']),
- ('urn found', ['eamon:12'], 'arl220ar_castle_main_floor', ['cure']),
- ('cured', ['eamon:1'], 'arl220ar_castle_main_floor', ['landsmeet']),
- ('landsmeet', ['eamon:6'], 'arl220ar_castle_main_floor', []),
-]
-bad=0
-for name,fl,area,want in stages:
-    add(*fl); got=opens(F,area)
-    mark='OK ' if got==want else 'BAD'
-    bad+=got!=want
-    print(mark,'%-16s %-28s %s'%(name,area,' '.join(got) or '-'), '' if got==want else '(want %s)'%' '.join(want))
-print('bad stages:',bad)
+
+
+def opens(steps, alias, flags, area):
+    return [s[2] for s in steps if s[1] == 'main' and holds(s[4], flags, area, alias) and
+            (s[5] == '-' or not holds(s[5], flags, area, alias))]
+
+
+if __name__ == '__main__':
+    alias, steps = load_guide()
+    bad = 0
+    flags, mod = set(), None
+    for m, name, area, fl, want in load_stages(sys.argv[1:]):
+        if m != mod:
+            flags, mod = set(), m
+        for x in fl:
+            p, f = x.split(':')
+            flags.add((alias.get(p, p), int(f)))
+        got = opens(steps, alias, flags, area)
+        ok = got == want
+        bad += not ok
+        print('OK ' if ok else 'BAD', '%-4s %-18s %-28s %s' % (m, name, area, ' '.join(got) or '-'),
+              '' if ok else '(want %s)' % ' '.join(want))
+    print('bad stages:', bad)
+    sys.exit(1 if bad else 0)

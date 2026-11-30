@@ -222,8 +222,44 @@ std::wstring PlotNameByGuid(const std::wstring& guid) {
     return guid;
 }
 
+namespace {
+// Dragon Age II's plot index (games\da2\data\plots.txt, games\da2\tools\plotindex.py): plot
+// GUID -> name and title, conversation owner tag -> areas. Origins uses steps.txt instead.
+struct PlotIndex {
+    bool loaded = false, ok = false;
+    std::unordered_map<std::wstring, std::pair<std::wstring, std::wstring>> plots;  // guid -> name, title
+    std::unordered_map<std::wstring, std::vector<std::wstring>> tagAreas;
+} g_pidx;
+
+void LoadPlotIndex() {
+    if (g_pidx.loaded) return;
+    g_pidx.loaded = true;
+    std::wstring txt;
+    if (!ReadText(ModDir() + L"\\plots.txt", txt)) return;
+    for (std::wstring line : SplitW(txt, L'\n')) {
+        if (!line.empty() && line.back() == L'\r') line.pop_back();
+        if (line.empty() || line[0] == L'#') continue;
+        auto f = SplitW(line, L'\t');
+        if (f[0] == L"G" && f.size() >= 4) {
+            g_pidx.plots[f[1]] = {Lower(f[2]), f[3]};
+        } else if (f[0] == L"D" && f.size() >= 4) {
+            for (const std::wstring& t : SplitW(f[2], L','))
+                for (const std::wstring& a : SplitW(f[3], L',')) {
+                    if (t.empty() || a.empty()) continue;
+                    auto& v = g_pidx.tagAreas[Lower(t)];
+                    if (std::find(v.begin(), v.end(), Lower(a)) == v.end()) v.push_back(Lower(a));
+                }
+        }
+    }
+    g_pidx.ok = !g_pidx.plots.empty();
+    LogLine(L"plots.txt: " + std::to_wstring(g_pidx.plots.size()) + L" plots, " +
+            std::to_wstring(g_pidx.tagAreas.size()) + L" owner tags");
+}
+}  // namespace
+
 // The game's own quest targets with the areas their tags stand in (the conversation owners'
-// .are instances in steps.txt; a tag with no conversation has none). Read at most every 1 s.
+// .are instances in steps.txt or plots.txt; a tag with no conversation has none). Read at
+// most every 1 s.
 std::vector<GameDest> GameDestinations() {
     static std::vector<GameDest> s_cache;
     static DWORD s_at = 0;
@@ -231,21 +267,27 @@ std::vector<GameDest> GameDestinations() {
     DWORD now = GetTickCount();
     if (s_ok && now - s_at < 1000) return s_cache;
     LoadSteps();
+    LoadPlotIndex();
     s_at = now;
     s_cache.clear();
-    // Only with a step index (Origins today): Dragon Age II's reader is not proven in its game
-    // yet and runs only from the dev server's "dest" until a steps.txt is shipped for it.
-    if (!g_steps.ok) return s_cache;
+    // Only with an index (Origins steps.txt, Dragon Age II plots.txt; both readers proven in
+    // their games 2026-11-29 / 30): without one the titles and places are unknown.
+    if (!g_steps.ok && !g_pidx.ok) return s_cache;
     std::vector<PlotDest> d;
     s_ok = ReadPlotDestinations(d);
     for (const PlotDest& x : d) {
         GameDest g;
         g.tag = Lower(x.tag);
-        for (const std::wstring& guid : x.plots)
+        for (const std::wstring& guid : x.plots) {
             for (const StepPlot& p : g_steps.plots)
                 if (p.guid == guid) {
                     if (g.plot.empty()) { g.plot = p.name; g.title = p.title; }
                 }
+            auto pi = g_pidx.plots.find(guid);
+            if (g.plot.empty() && pi != g_pidx.plots.end()) { g.plot = pi->second.first; g.title = pi->second.second; }
+        }
+        auto ta = g_pidx.tagAreas.find(g.tag);
+        if (ta != g_pidx.tagAreas.end()) g.areas = ta->second;
         auto td = g_steps.tagDlgs.find(g.tag);
         if (td != g_steps.tagDlgs.end())
             for (const std::wstring& dn : td->second) {

@@ -146,8 +146,15 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   was no scanner and no way to fight.
 
 - Quest guide groundwork (2026-11-30, player: "закроем вопрос со второй частью" before the
-  Origins guides; goal 8 of ЦЕЛИ.txt). Result: the data and the live readers exist; nothing is
-  proven in the running game yet.
+  Origins guides; goal 8 of ЦЕЛИ.txt). Result: the data and both live readers work; proven in
+  the running game 2026-11-30 (Test log). Next: a step index and guide for the prologue (goal 9).
+  - Game markers in Задания (player 2026-11-30 "включи"): plots.txt ships with the mod (deploy.ps1,
+    make_release.ps1); scan_steps.cpp LoadPlotIndex gives GameDestinations the titles and owner
+    areas; scan_tasks.cpp AddGameMarkers lists every marker of a known quest: a person or object
+    here, else the engine object with that tag (a waypoint: "отметка", End walks), else the exit
+    toward its area. Hot reloaded 01:28 in the prologue: log "plots.txt: 443 plots, 315 owner
+    tags"; Задания "Метка задания «Гибель Лотеринга»: отметка, 94 м сзади слева", then "активного
+    задания нет"; dev plan to it: 208 m, 19 legs. The walk with End NOT tested by the player.
   - Game files are readable (Proven facts, Plot data): games\da2\tools\plotindex.py ->
     games\da2\data\plots.txt: 443 plots, 1350 journal entries with Russian text, 1337 Plot Assist
     markers (tag on / off per journal entry), 433 conversations with 6651 lines that set a flag,
@@ -266,12 +273,12 @@ Each decision with its reason, so it is not reopened by accident.
   LocName. TLK V0.5 (HTLK, Huffman; tlk5.py): campaign_base_ru-ru.tlk 104 756 strings, patch
   _p.tlk 25, core_ru-ru.tlk 20 928. Example and100pt_tranquility: entry 0 marks and111cr_lirene
   and the door dae110ip_at_and_shop, entry 2 removes both and marks gen00fl_anders.
-- Plot flags and quest targets (Ghidra 2026-11-30 on DragonAge2.dump.exe, the Steam build; NOT
-  proven live): PartyPlots_SetFlag 0x6D9FA0 (guid, flag, value, ...), called by the SetPlot
+- Plot flags and quest targets (Ghidra 2026-11-30 on DragonAge2.dump.exe, the Steam build;
+  PROVEN live 2026-11-30 with dev "plots" and "dest", see Test log): PartyPlots_SetFlag 0x6D9FA0 (guid, flag, value, ...), called by the SetPlot
   command 0x552FE0 with ECX = *(*(*(*(0xD54494) + 0x100) + 0x80) + 0x2B8) (plot manager). Flags
   0..127 as bits in four dwords at entry + 4; PartyPlots_FindEntry 0x6D5620 returns node + 0x24
   of the manager's hash map (head *(mgr + 0x28), size *(mgr + 0x2C), node +0 next; key wstring
-  at node + 8 HYPOTHESIS); plot resources at mgr + 0x90, 0x14 each. Assist: count 0x6AE870
+  at node + 8 = the plot GUID in upper-case hex, proven live); plot resources at mgr + 0x90, 0x14 each. Assist: count 0x6AE870
   (field 0x3408), tag 0x6AE8C0, kind 0x6AE9B0; kind 2 -> Journal_AddDestination 0x68A5B0, 0 and
   1 -> 0x689570. GetJournal 0x5A6D40 with ECX = *(0xD54494) (the game's call 0x6D9FEC) returns
   *(module + 0x3D4). Journal_Refresh 0x667380: std::map at journal + 0x194, head *(journal +
@@ -550,6 +557,20 @@ Each fact with how it was proven (file and line, log line, in-game test).
 
 ## Game folder changes
 
+- Documents\BioWare\Dragon Age 2\packages\core\override\deathblow_all\creatureranks.gda
+  (2026-11-30, player: deathblows "максимально", chose 100% for every rank): the game's newest
+  table (packages\core\patch\patch.rimp; it halves Lieutenant / Boss / Elite Boss health scale
+  of 2da.rim) with fDeathblow 1.0 for Critter, Normal, Lieutenant (game: 0.2, 0.2, 0.75; Boss,
+  Elite Boss, Player already 1.0). Made by games\da2\tools\deathblow_all.py. The combat script
+  reads fDeathblow (string in a core script of packages\core\data\scripts.erf; DEATHBLOW_NORMAL /
+  SWORDANDSHIELD / DECAP, CommandDeathBlow 246). No DLC 2da.erf carries the table. Whether the
+  game loads 2DA tables from override subfolders is NOT proven yet (takes effect at the next
+  start). Delete the folder deathblow_all to undo.
+- Random encounters: none to raise. rand_*.gda in 2da.rim are Origins' (MAGES_PAGES,
+  ARMY_REDCLIFFE...), no core or campaign script reads TriggerChance or rand_*; the game has no
+  travel encounters. lgt*_rand_sewer_* are side-quest areas, not random. Night ambushes in
+  Kirkwall NOT studied.
+
 - Steam folder F:\SteamLibrary\steamapps\common\Dragon Age II, added 2026-11-20
   by deploy.ps1 (player approved): bin_ship\dinput8.dll (Ultimate ASI Loader
   9.7.4 x86) and bin_ship\scripts\ with DA2Access.asi and DA2Access\ (prism.dll,
@@ -781,3 +802,11 @@ One line per in-game test: date, what was tested, result.
   frames 0x93..-0x99.. in the stack) 3 s after the abilities and Quickbar movies
   closed, while on Бетани's attributes, with no key pressed and nothing spoken since
   20:41:21. Cause unknown (Open questions).
+- 2026-11-30 (player started the game, prologue "Моровые земли"; Claude with the dev server, no
+  key presses): dev "plots" read 938 plots with GUID keys (16 of the first 40 with flags are in
+  plots.txt: item plots, seb000pt_exiled_prince_, lgt000pt_baz_sketchy; the rest live in core /
+  DLC archives not indexed yet); dev "dest" read 3 targets: mp_plot_assist of pro000pt_main
+  "Гибель Лотеринга" (journal entry 10 "Минуйте орду порождений тьмы." switches it on, a
+  CCWayPoint 94.5 m from the hero), prm000ip_curio_chest (promo items), drk000ip_jumpin_prcdrk
+  (Legacy DLC). The game kept answering after both. Задания still say "активного задания нет"
+  (no step index for this game yet).

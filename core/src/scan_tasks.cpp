@@ -51,6 +51,65 @@ const Entry* GameTargetDoor(const Player& p, const std::vector<Entry>& all, cons
     return nullptr;
 }
 
+bool SameTag(const Entry& e, const std::wstring& tag) {
+    return (!e.tag.empty() && Lower(e.tag) == tag) || (!e.objTag.empty() && Lower(e.objTag) == tag);
+}
+
+// The game's own quest markers (Plot Assist, GameDestinations) that no item lists yet, for
+// every quest the index knows (2026-11-30, Dragon Age II: the prologue's marker is the
+// waypoint mp_plot_assist, which the scanner does not list): a person or object here, else
+// the waypoint with that tag ("отметка", End walks there), else the exit toward its area
+// when that area is of this location (same three letters as the guide area).
+void AddGameMarkers(const Player& p, const std::vector<Entry>& all, std::vector<Entry>& out) {
+    std::vector<RawObject> objs;
+    bool objsRead = false;
+    for (const GameDest& g : GameDestinations()) {
+        if (g.title.empty() || g.tag.empty()) continue;  // a plot the index does not know
+        bool listed = false;
+        for (const Entry& t : out)
+            if (SameTag(t, g.tag)) listed = true;
+        if (listed) continue;
+        const Entry* here = nullptr;
+        for (const Entry& e : all)
+            if (e.kind != L"mention" && !OtherRoomEntry(e) && SameTag(e, g.tag) && (!here || Dist(p, e) < Dist(p, *here)))
+                here = &e;
+        Entry t;
+        if (here) {
+            t = *here;
+        } else {
+            if (!objsRead) {
+                EnumObjects(objs, kMaxObjectId);
+                objsRead = true;
+            }
+            const RawObject* best = nullptr;
+            for (const RawObject& o : objs)
+                if (o.posOk && Lower(o.tag) == g.tag &&
+                    (!best || std::hypot(o.x - p.x, o.y - p.y) < std::hypot(best->x - p.x, best->y - p.y)))
+                    best = &o;
+            if (best) {
+                t.kind = L"note";  // a place: End walks there
+                t.id = std::to_wstring(best->id);
+                t.x = best->x;
+                t.y = best->y;
+                t.tag = g.tag;
+                t.name = best->name.empty() ? L"отметка" : best->name;
+            } else {
+                const Entry* door = nullptr;
+                for (const std::wstring& a : g.areas)
+                    if (g_guideArea.size() >= 3 && a.compare(0, 3, g_guideArea, 0, 3) == 0 &&
+                        (door = ExitTowardArea(p, all, a)))
+                        break;
+                if (!door) continue;
+                t = *door;
+                if (!g.name.empty()) t.name += L", там " + g.name;
+            }
+        }
+        t.quest = L"mark:" + g.tag;
+        t.lead = L"Метка задания «" + g.title + L"»";
+        out.push_back(t);
+    }
+}
+
 }  // namespace
 
 std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entry>& all) {
@@ -77,10 +136,12 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
     for (const Quest& q : g_quests)
         if (!g_questActive.empty() && q.resref == g_questActive) active = &q;
     if (!active) {
+        AddGameMarkers(p, all, out);
         hint(L"активного задания нет. В журнале выберите задание и нажмите «Сделать активным»");
         return out;
     }
     if (active->completed) {
+        AddGameMarkers(p, all, out);
         hint(L"активное задание «" + QuestTitle(*active) + L"» выполнено. В журнале сделайте активным следующее");
         return out;
     }
@@ -158,6 +219,7 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
         t.lead = L"Метка задания «" + m.tag + L"»";
         out.push_back(t);
     }
+    AddGameMarkers(p, all, out);  // the journal's targets the catalogue above does not show
     return out;
 }
 
