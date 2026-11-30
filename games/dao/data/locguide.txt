@@ -671,3 +671,54 @@ S;side;m70;lite_rogue_witness;lite_rogue_witness:1,!lite_rogue_witness:6;lite_ro
 S;side;m71;lite_rogue_witness;lite_rogue_witness:2,!lite_rogue_witness:3;lite_rogue_witness:3;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
 S;side;m72;lite_tow_jenny;lite_tow_jenny:0,!lite_tow_jenny:1;lite_tow_jenny:1;den200wp_redjenny@den200ar_market;Отнесите расписную шкатулку Друзьям Рыжей Дженни, место отмечено на рынке
 S;side;dn_blackstone;lite_fite_blackstone;!lite_fite_blackstone:0,!lite_fite_blackstone:1,@den2;lite_fite_blackstone:0|lite_fite_blackstone:1;lite_fite_blackstone@den220ar_noble_tavern;В «Покусанном дворянине» сидит связной Блэкстоунских вольных. С ним можно поговорить
+# ---- The Landsmeet (denpt_main 9: Eamon has gone to the chamber; the hearing, the duel and the
+# verdict are scenes there) and the way to Redcliffe after it (clipt_main 0, goal 7).
+P;cli;clipt_main
+S;main;l_go;dmain;dmain:9,!cli:0,!@den600;cli:0;-;Собрание земель созвано, эрл Эамон уже в зале Собрания. Отправляйтесь туда по карте Денерима
+S;main;l_hall;dmain;dmain:9,!cli:0,@den600;cli:0;den211cr_eamon@den600ar_landsmeet_chamber;Вы в зале Собрания земель. Подойдите к эрлу Эамону
+S;main;l_redcliffe;cli;cli:0,!cli:24,!cli:1,!cli:4,!cli:3;cli:24|cli:1|cli:4|cli:3;-;Отправляйтесь в Редклиф готовить армию: по карте мира
+
+# ==== The battle for Ferelden (module cli, goal 7): Redcliffe under attack (cli100 village, cli150
+# courtyard, cli300 / cli310 the castle at night), the city gates (cli400, cli410 the second
+# party's defence), the alienage cli600, the market cli700, the palace district cli800, Fort Drakon
+# (cli900 outside, cli200 / cli210 floors, cli220 the roof). Facts: tools\plotinfo.py and
+# tools\marktable.py on plt_cli*.plo; tags from cli*.are; the order from the IGN walkthrough 232-237.
+# Denerim's districts are joined by the Denerim map: a district step leads to its own exit or fight.
+# The Landsmeet itself (den600) is in the den section.
+M;cli;Битва за Ферелден
+
+P;cli;clipt_main
+P;ritual;clipt_morrigan_ritual
+P;gates;cli400pt_city_gates
+P;elves;cli600pt_elves
+P;gmk;clipt_general_market
+P;gal;clipt_general_alienage
+
+# ---- Redcliffe under attack (clipt_main 0 start, 24 the survivor), the castle (1 Riordan waits).
+S;main;k_survivor;cli;cli:0,!cli:24,!cli:1,!cli:4,@cli100;cli:24|cli:1|cli:4;cli100cr_survivor@cli100ar_redcliffe_village;Поговорите с жителем деревни у моста
+S;main;k_village;cli;cli:24,!cli:1,!cli:4,@cli100;cli:1|cli:4;cli100ip_to_castle@cli100ar_redcliffe_village;Прорвитесь через деревню к воротам замка
+S;main;k_yard;cli;cli:0|cli:24,!cli:1,!cli:4,@cli150;cli:1|cli:4;cli150ip_to_castle@cli150ar_redcliffe_castle;Очистите двор замка и войдите внутрь
+S;main;k_eamon;cli;cli:0|cli:24,!cli:1,!cli:4,!cli:3,@cli3;cli:1|cli:4|cli:3;cli300cr_eamon@cli300ar_redcliffe_castle;Поговорите с эрлом Эамоном в замке
+S;main;k_riordan;cli;cli:1,!cli:4,!cli:5,!cli:3;cli:4|cli:5|cli:3;cli300cr_riordan@cli310ar_redcliffe_castle_2;Поговорите с Риорданом на втором этаже замка
+S;main;k_rest;cli;cli:4,!cli:3,!ritual:1,!ritual:0,!ritual:2,!ritual:4,!ritual:12;cli:3|ritual:1|ritual:0|ritual:2|ritual:4|ritual:12;cli310wp_player_room@cli310ar_redcliffe_castle_2;Идите в свою комнату и отдохните перед битвой
+# ---- The night before the battle: Morrigan's offer (clipt_morrigan_ritual 3 / 7 / 8 / 11).
+S;main;k_alistair;ritual;ritual:3,!ritual:0,!ritual:2,!ritual:4,!ritual:7,!cli:3;ritual:0|ritual:2|ritual:4|ritual:7|cli:3;gen00fl_alistair;Поговорите с Алистером о ритуале Морриган
+S;main;k_loghain;ritual;ritual:8,!ritual:0,!ritual:4,!ritual:11,!ritual:12,!cli:3;ritual:0|ritual:4|ritual:11|ritual:12|cli:3;gen00fl_loghain;Поговорите с Логэйном о ритуале Морриган
+S;main;k_morrigan;ritual;ritual:7|ritual:11,!ritual:0,!ritual:2,!ritual:4,!ritual:12,!cli:3;ritual:0|ritual:2|ritual:4|ritual:12|cli:3;gen00fl_morrigan;Сообщите Морриган о согласии
+# ---- Denerim: the city gates (3, 23 Riordan, 5 the march), the districts, Fort Drakon, the roof.
+S;main;k_gates;cli;cli:3,!cli:23,!cli:5,@cli4;cli:23|cli:5;-;Сражайтесь у городских ворот. Когда станет тихо, гид назовёт цель
+S;main;k_riordan2;cli;cli:23,!cli:5;cli:5;cli300cr_riordan@cli400ar_city_gates;Поговорите с Риорданом у городских ворот
+S;main;k_march;cli;cli:5,!cli:26,@cli400;cli:26;wmw_cli_gates_from_alienage@cli400ar_city_gates,wmt_cli_city_gates@cli400ar_city_gates;Выступите против генералов архидемона: выход в город, дальше по карте Денерима
+S;main;k_market;gmk;cli:5,!gmk:1,!gmk:2,!cli:26,@cli700;gmk:1|gmk:2|cli:26;-;Найдите и убейте генерала порождений тьмы на рынке. Враги: клавиши ] и [
+S;main;k_market2;gmk;gmk:1,!cli:26,@cli700;cli:26;wmt_cli_generic@cli700ar_markets;Рынок свободен. Дальше по карте Денерима: эльфинаж, Дворцовый квартал, форт Драккон
+S;main;k_alien;elves;cli:5,!elves:11,!elves:2,!gal:1,!gal:2,!cli:26,@cli600;elves:11|elves:2|gal:1|gal:2|cli:26;cli600cr_elder@cli600ar_elven_alienage;Поговорите с Шианни в эльфинаже
+S;main;k_alien2;gal;elves:11,!gal:1,!gal:2,!elves:2,!cli:26,@cli600;gal:1|gal:2|elves:2|cli:26;-;Доберитесь до ворот в дальнем конце эльфинажа и остановите порождений тьмы. Враги: клавиши ] и [
+S;main;k_alien3;elves;elves:2,!elves:3,!elves:10,!cli:26;elves:3|elves:10|cli:26;cli600cr_elder@cli600ar_elven_alienage;Порождения тьмы побеждены. Поговорите с Шианни
+S;main;k_officer;gates;gates:0,!gates:1,!gates:6,!gates:7;gates:1|gates:6|gates:7;cli410cr_officer@cli410ar_city_gates_defend;Защитите ворота: поговорите с офицером
+S;main;k_messenger;gates;gates:6,!gates:7;gates:7;cli410cr_messenger@cli410ar_city_gates_defend;Ворота отбиты. Найдите гонца
+S;main;k_palace;cli;cli:5,!cli:26,@cli800;cli:26;wmt_cli_to_fort@cli800ar_palace_district;Пробейтесь через Дворцовый квартал к форту Драккон
+S;main;k_fort;cli;cli:5,!cli:26,@cli900;cli:26;cli900ip_to_fort_interior@cli900ar_fort_exterior;Войдите в форт Драккон
+S;main;k_fort1;cli;!cli:26,@cli200;cli:26;cli200ip_to_second_floor@cli200ar_fort_main_floor;Пройдите первый этаж форта к лестнице наверх
+S;main;k_fort2;cli;!cli:26,@cli210;cli:26;cli210ip_to_roof@cli210ar_fort_second_floor;Пройдите второй этаж к выходу на крышу
+S;main;k_roof;cli;!cli:26,@cli220;cli:26;cli220ip_ballista_top@cli220ar_fort_roof_1,cli220ip_ballista_top2@cli220ar_fort_roof_1;Сражайтесь с архидемоном. На крыше стоят баллисты: из них можно стрелять
+S;main;k_end;cli;cli:26;-;-;Архидемон побеждён

@@ -1387,6 +1387,29 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       квартале Денерима ..." and End walks to his door; in Haven "Ищите брата Дженитиви в деревне ...";
       in the Gauntlet the trials' line; in Denerim for the Landsmeet the queen's steps one by one.
       Claude reads the log afterwards.
+  - Location guide v9, goal 7 of ЦЕЛИ.txt (2026-11-30, game closed): the Landsmeet and the battle for
+    Ferelden. The whole campaign after the origins is now covered: 391 steps in 9 locations.
+    - The Landsmeet (den section, 3 steps): to the chamber by the Denerim map (denpt_main 9), Eamon in
+      the chamber (the hearing, the fight, the duel and the verdict are scenes), then Redcliffe by the
+      world map (clipt_main 0).
+    - The battle (module cli, 25 steps): Redcliffe village (the survivor, 24), the courtyard, Eamon in
+      the castle, Riordan upstairs (1), the night (4 [+cli310wp_player_room]), Morrigan's ritual
+      (clipt_morrigan_ritual 3 / 8 / 7 / 11: Alistair, Loghain, Morrigan), the city gates (3, 23
+      Riordan, 5 the march [+wmw_cli_gates_from_alienage]), the market's general (clipt_general_market
+      0 / 1), the alienage (cli600pt_elves 11 / 2, Shianni), the second party at the gates
+      (cli400pt_city_gates 0 officer / 6 messenger), the palace district, Fort Drakon outside, its two
+      floors, the roof (the ballistae; the archdemon named only there), victory (26).
+    - reachcheck.py: a companion target (gen00fl_*, no area) travels with the party and stands in no
+      .are of its own: not checked for placement.
+    - Checks, all passing 2026-11-30 (exit code 0): coverage.py cli (pages 232-237: 26 mentions) and den
+      (now with 229-230); assistcheck.py cli / den; stagecheck.py (22 / 30 stage flags with setters);
+      locsim.py (cli 27 stages, den with the den/landsmeet branch); reachcheck.py (23 / 91 targets).
+      All nine locations pass; no alias is used before its P line.
+    - Live checks not run (game closed). Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan: after the Landsmeet Задания "Отправляйтесь в Редклиф готовить армию"; in
+      Redcliffe village "Поговорите с жителем деревни у моста"; in the castle Riordan, the room; at the
+      city gates Riordan; in each Denerim district its own line; on the fort's roof the ballistae.
+      Claude reads the log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1664,6 +1687,7 @@ Haven and the Urn (urn), goal 6:
 - skip urn shartan: see hessarian
 
 Denerim before the Landsmeet (den), goal 6:
+- skip den royal: the royal guards of the Landsmeet chamber, scenery or the fight after the hearing
 - skip den back: den100ip_back_room is a door in the Pearl; the walkthrough's "back" is mostly about back rooms of houses the steps lead into
 - skip den side: side doors and guards: the hospice's side door and its guard are ways in that dn_alien2 leaves to the player
 - skip den map: map objects and the exit to the Denerim map
@@ -1711,6 +1735,25 @@ Denerim before the Landsmeet (den), goal 6:
 - skip den master: Fort Drakon's kennel master, met in the escape
 - skip den liselle: see justine
 - skip den torturer: enemies in Howe's dungeon
+
+The battle for Ferelden (cli), goal 7:
+- skip cli archdemon: the final enemy on the roof: k_roof names it only once the party stands there (the journal names it before)
+- skip cli darkspawn: enemies (Враги) and their bodies
+- skip cli dragon: dragon thralls are enemies (Враги)
+- skip cli ogre: enemies (Враги)
+- skip cli grunt: enemies (Враги)
+- skip cli ferelden: allied soldiers at the gates, ambient
+- skip cli market: the market's darkspawn leader is the general of k_market; wmt_cli_to_market is an exit on the routes
+- skip cli genlock: enemies (Враги)
+- skip cli gate: the Redcliffe gate is on k_village's route; the city gate defenders are ambient
+- skip cli hurlock: enemies (Враги)
+- skip cli alpha: enemies (Враги)
+- skip cli arl: Eamon on the roof comes with the final scene
+- skip cli emissary: enemies (Враги)
+- skip cli thrall: see dragon
+- skip cli conjurer: an enemy in Fort Drakon
+- skip cli door: plot-locked and blocked doors of the castle and the fort; the steps' routes avoid them
+- skip cli corpse: bodies, scenery or loot
 
 Lothering (lot):
 - skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers

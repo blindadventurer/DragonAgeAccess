@@ -159,3 +159,30 @@ T;den;the slaver;den360ar_slaver_compound;st:12;m43
 T;den;the evidence;den360ar_slaver_compound;st:55;dn_alien4
 T;den/fort;captured;den400ar_fort;dmain:7,rq:0,rq:22,rq:31,rq:13,rq:14,cap:45;dn_wait
 T;den/fort;escaping;den400ar_fort;cap:27;dn_fort
+T;den/landsmeet;the Landsmeet called;den211ar_arl_eamon_estate_1;urn:4,dmain:7,rq:21,st:14,dmain:9;l_go
+T;den/landsmeet;in the chamber;den600ar_landsmeet_chamber;;l_hall
+T;den/landsmeet;the verdict;den600ar_landsmeet_chamber;cli:0;l_redcliffe
+T;cli;Redcliffe village;cli100ar_redcliffe_village;cli:0;k_survivor
+T;cli;the survivor;cli100ar_redcliffe_village;cli:24;k_village
+T;cli;the courtyard;cli150ar_redcliffe_castle;;k_yard
+T;cli;the castle;cli300ar_redcliffe_castle;;k_eamon
+T;cli;Riordan waits;cli300ar_redcliffe_castle;cli:1;k_riordan
+T;cli;the night;cli310ar_redcliffe_castle_2;cli:4;k_rest
+T;cli;Morrigan's offer;cli310ar_redcliffe_castle_2;ritual:1,ritual:3;k_alistair
+T;cli;Alistair agrees;cli310ar_redcliffe_castle_2;ritual:7;k_morrigan
+T;cli;the city gates;cli400ar_city_gates;ritual:2,cli:3;k_gates
+T;cli;the gates secured;cli400ar_city_gates;cli:23;k_riordan2
+T;cli;the march;cli400ar_city_gates;cli:5;k_march
+T;cli;the market;cli700ar_markets;gmk:0;k_market
+T;cli;the market's general;cli700ar_markets;gmk:1;k_market2
+T;cli;the alienage;cli600ar_elven_alienage;;k_alien
+T;cli;the alienage attacked;cli600ar_elven_alienage;elves:11;k_alien2
+T;cli;the alienage held;cli600ar_elven_alienage;elves:2,gal:1;k_alien3
+T;cli;the second party;cli410ar_city_gates_defend;elves:3,gates:0;k_officer
+T;cli;the gates held;cli410ar_city_gates_defend;gates:1,gates:6;k_messenger
+T;cli;the palace district;cli800ar_palace_district;gates:7;k_palace
+T;cli;outside the fort;cli900ar_fort_exterior;;k_fort
+T;cli;the fort;cli200ar_fort_main_floor;;k_fort1
+T;cli;upstairs;cli210ar_fort_second_floor;;k_fort2
+T;cli;the roof;cli220ar_fort_roof_1;;k_roof
+T;cli;victory;cli220ar_fort_roof_1;cli:26;k_end

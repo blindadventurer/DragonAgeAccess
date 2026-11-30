@@ -155,6 +155,8 @@ for s in steps:
     for t in tg:
         tag, _, area = t.lower().partition('@')
         checked += 1
+        if tag.startswith('gen00fl_') and not area:
+            continue  # a companion: travels with the party, placed in no .are of its own (goal 7)
         if area:
             if tag not in area_objs(area):
                 fail('%s: %s not in %s.are' % (s[2], tag, area))
