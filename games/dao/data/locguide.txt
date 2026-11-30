@@ -90,6 +90,9 @@ S;main;castle3;castle;castle:4,!castle:15,@arl2;-;arl220cr_connor@arl220ar_castl
 S;side;jowan;castle;castle:4,@arl210;talk:32;arl210cr_jowan@arl210ar_castle_dungeon;В подземелье в камере сидит пленник, с ним можно поговорить
 S;side;gate;castle;castle:4,@arl200;castle:12;arl200ip_gate_lever@arl200ar_redcliffe_castle;Во дворе замка есть рычаг ворот
 S;side;valena1;valena;valena:0,@arl2;valena:1|valena:2|valena:10|valena:3|valena:7;arl210cr_valena@arl220ar_castle_main_floor;Поищите Валену, дочь кузнеца, в замке
+# Outside the castle: the journal also marks Valena in the smithy (where she stands later), so the
+# raw marker led round between the village and the smithy (player test 2026-11-30 00:41). Text only.
+S;side;valena0;valena;valena:0,!@arl2;valena:1|valena:2|valena:10|valena:3|valena:7;-;Оуэн просил найти его дочь Валену в замке. Ищите её, когда попадёте в замок
 
 # ---- The possessed boy: Isolde's choice, the Circle, the Fade.
 S;main;choice;demon;castle:15;demon:8|demon:10|demon:21|demon:28|demon:0|demon:19|demon:20|demon:25|demon:18|demon:32|demon:33;arl100cr_isolde@arl220ar_castle_main_floor;Поговорите с эрлессой Изольдой в главном зале

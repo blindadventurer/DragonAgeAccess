@@ -1234,7 +1234,16 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       ExitToward took only "exit" entries. Fixed (exit or object with the exit's tag) and the door
       made the Owen step's first target (Enter on it = the talk through the door). Hot reloaded
       00:31: in the chantry Задания "... выход, Деревня, там Кузница, 33 м", then Мать Ханна (game
-      marker, amulet). The walk to the door and the talk NOT tested yet.
+      marker, amulet). Walked and talked 00:36-01:16 (Test log): End took the party out of the
+      chantry and to the smithy door, Enter started Owen's talk through it, then Murdock, Dwyn's
+      locked door (talk through it, then inside), Perth with the amulets, all with "Шаг выполнен".
+    - Found in that log: Owen's "Потерянная в замке" (find_valena:0) showed as a raw "Метка задания"
+      leading round: in the village "выход, Кузница, там Валена", in the smithy "выход, Деревня" (the
+      journal destination lists the smithy too, where Valena stands later; valena1 opens only in the
+      castle). Fixed 2026-11-30: step valena0 (text only, outside the castle) and scan_locguide.cpp
+      skips a journal destination that a closed step targets (log "dest:<tag>=later"). All arl
+      checks pass; built and installed with the game closed. NOT seen in game yet: in the village
+      Задания say "Оуэн просил найти его дочь Валену в замке..." with no door and no distance.
   - File formats proven on the files 2026-11-24: .plo (GFF V4 PLTS) PLOT 3 name,
     13007 GUID, 13008 journal title, 13017 / 13025 parent name / GUID, flags 13000
     (13001 number, 13002 name, 13004 journal text, 13005 255 = defined flag);
@@ -2993,3 +3002,6 @@ One line per in-game test: date, what was tested, result.
 - 2026-11-30 00:21-00:25 (player, Redcliffe, location guide v2): talked to Murdock; "Шаг выполнен.
   Дальше: ... Оуэн" heard, with a wrong "дорогу туда не найти" (locked smithy door taken for no exit,
   fixed 00:31); Perth talked to as well (perth_ready done).
+- 2026-11-30 00:31-01:17 (player, Redcliffe, hot reloaded guide): End to the locked smithy door and
+  the talk through it worked; Murdock, Dwyn (locked door, talk, his house), Perth's amulets: every
+  step reached by End, "Шаг выполнен" each time. Valena's marker led round (fixed after, not tested).

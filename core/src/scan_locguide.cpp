@@ -363,8 +363,16 @@ std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, b
                 for (const std::wstring& m : g_loc.modules)
                     if (a.compare(0, m.size(), m) == 0) ours = true;
             if (!ours) continue;  // another location's quest
-            mlog += L" dest:" + g.tag + (covered ? L"=step" : L"=extra");
-            if (covered) continue;
+            // A target of a step that is closed now (another room, another stage): the guide
+            // decides when it leads there. The journal's raw areas may name a room the person
+            // reaches only later (Valena in the smithy), so its door would lead the wrong way.
+            bool later = false;
+            if (!covered)
+                for (const LocStep& s : g_loc.steps)
+                    for (const LocTarget& tg : s.targets)
+                        if (tg.tag == g.tag) later = true;
+            mlog += L" dest:" + g.tag + (covered ? L"=step" : later ? L"=later" : L"=extra");
+            if (covered || later) continue;
             const Entry* door = nullptr;
             for (const std::wstring& a : g.areas)
                 if ((door = ExitToward(p, all, a, L""))) break;
