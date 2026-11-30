@@ -23,7 +23,13 @@ module, pages = sys.argv[1].lower(), sys.argv[2:]
 
 # Tag words of the location.
 words = collections.defaultdict(set)  # word -> tags
+# Areas a G line of locguide.txt hands to another guide (the Circle Tower's Fade, cir3*: the Fade
+# guide) are not this guide's to cover.
+handoff = [l.split(';')[1].lower() for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8')
+           if l.startswith('G;')]
 for f in glob.glob(os.path.join(ROOT, 'work', 'sp', module + '*.are')):
+    if any(os.path.basename(f).lower().startswith(h) for h in handoff):
+        continue
     try:
         top = GFF(open(f, 'rb').read()).struct(0)
     except Exception:

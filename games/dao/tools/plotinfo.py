@@ -52,7 +52,7 @@ for pl in plots:
     print('=== %s «%s»' % (name, tx(pl.get(13008))))
     for fl in pl.get(13000, []) or []:
         n = fl[13001]
-        assist = ' '.join(('+' if a[13021] == 255 else '-') + a[13020].strip('\x00').lower() for a in fl.get(13019) or [])
+        assist = ' '.join(('+' if a[13021] == 255 else '-') + (a[13020] or '').strip('\x00').lower() for a in fl.get(13019) or [])
         who = ', '.join(sorted(sets.get((name, n), ()))[:4])
         t = tx(fl.get(13004))
         print('  %3d %-40s %s%s%s' % (n, (fl.get(13002) or '').strip('\x00')[:40],

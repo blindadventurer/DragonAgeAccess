@@ -568,6 +568,7 @@ bool TaskHome(const Entry& e);
 // (Redcliffe) by the game's live plot flags. On while the party is in a covered location;
 // then Задания and Новые задания hold only its steps (newOnes: side quests not taken yet).
 bool LocGuideOn();
+bool LocHandedOver();  // in an area another guide leads (the Circle Tower Fade)
 std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, bool newOnes);
 void LocGuideTick(void* movie, DWORD now);
 bool LocHome(const Entry& e);

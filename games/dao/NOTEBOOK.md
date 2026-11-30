@@ -1228,6 +1228,48 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       собрании ... отметка, N м" and End walks there; in Lothering Задания "Загляните в таверну
       Лотеринга", Новые задания the cage, the chanter's board, Miriam, Allison, the Blackstone
       liaison. Claude reads the log afterwards.
+  - Location guide v5, goal 3 of ЦЕЛИ.txt (2026-11-30, game closed): the Circle Tower (module cir:
+    the Lake Calenhad docks cir100, the inn cir110, floors cir200-230, the Harrowing chamber cir240).
+    - Main steps (16): the templar at the crossing (c_carroll, TO_TOWER 28), the knight-commander
+      (talked_to 1), the door inward to the far door (WYNNE_INTRO_COMPLETE 31, door script), the elder
+      mage (WYNNE_HELPED 7), her barrier (22), the stairs of floors 1-3 (area steps, done "-"), the room
+      on floor 4 (ENTER_FADE cir300pt_fade 0), the Fade (c_fade), Niall's body (litany 0), the stairs to
+      the Harrowing chamber (cfade 42/45, the map note cir230mn_to_harrowing_chamber, ULDRED_ATTACKS 15),
+      the fight (ULDRED_DEAD 36), the First Enchanter (5 / 13), the knight-commander on floor 1 (2), the
+      end. 2 BROKEN_CIRCLE_PLOT_DONE comes from cir000pt_main.ncs when 4 or 5 is set (ncsplot gets).
+    - Side (27): the Mages' Collective agent, Sammael the deserter (lite_fite_deserters 7, his
+      dialogue), the false witness Frank (lite_rogue_witness, docks), Larana in the inn (condolences:
+      HYPOTHESIS flag 5 is hers: lite_fite_condolences.ncs gets / sets 4-7 and names the widows in the
+      order Irenia, Larana, Sara, Tania); the closet on floor 2; Summoning Sciences (the torn book, then
+      four exercises at the font in the IGN order; rounds 2 and 3 match the flag names TWO_RECITED /
+      TWO_STATUE and THREE_BESTIARY / TABLE / SPIRITBOOK / STATUE / PHYLACTORY, round 4 is from IGN
+      only: HYPOTHESIS); Watchguard of the Reaching (four apprentice notes, cod_lite_tow_reach 2-5,
+      then the statues: statue1..4 scripts set TOW_REACH_STATUE_1..4 in that order and reset all on a
+      wrong one, statue4 also sets CREATURE_SPAWNED 1, then the locked basement door on floor 1); the
+      five torn pages on floor 3 (cod_lite_tow_pages 0-4). Notes and pages list only on their own floor.
+    - The room on floor 4: its door has the tag cir230ip_to_level_3 like the stairs (and the desire
+      door on floor 3), so c_door4 leads to the waypoint cir230wp_pc_returns_from_fade in that room.
+    - The Fade: a new "G;<area prefix>;<why>" line of locguide.txt hands areas to another guide. G;cir3
+      = the Fade guide. scan_locguide.cpp LocHandedOver(); scan_tasks.cpp TaskList gives FadeTasks
+      there (the Fade guide's goal, the essences it cannot take now) and the location step only when
+      that is empty; "Шаг выполнен" still comes from the location steps on falling asleep (c_door4 ->
+      c_fade) and on waking (c_fade -> c_litany). assistcheck.py and coverage.py leave out tags placed
+      only in handed-over areas (or tagged cir3*); assistcheck.py also skips the markers of a plot from
+      another location whose tag is placed nowhere in the checked one (ELSEWHERE), but only when no
+      step covers it. tools\plotinfo.py: a marker with no tag no longer crashes it.
+    - Checks, all passing 2026-11-30 (exit code 0): coverage.py cir (pages 154-162, 171-172, 254, 255,
+      259, 271, 280, 292: 42 mentions, skips in "Location guide coverage skips"); assistcheck.py cir (2
+      markers covered, 14 Fade markers handed over); stagecheck.py cir (14 stage flags with setters);
+      locsim.py cir (18 stages); reachcheck.py cir (39 targets). Redcliffe, Ostagar, Lothering: all their
+      checks pass again.
+    - Live checks not run (game closed): locsim_live.py, dev plan to the loaded targets, the Fade
+      handoff in play.
+    - Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan (when the party reaches Lake Calenhad): at the docks Задания "Башня Круга магов
+      стоит на острове ... храмовник на причале", Новые задания the Mages' Collective agent; in the
+      tower floor by floor Задания name the next stairs; on floor 4 "Идите по коридору четвёртого
+      этажа к одинокой двери ..."; in the Fade Задания start with "Гид Тени" as before; after waking
+      "Шаг выполнен. Дальше: Обыщите тело Ниалла ...". Claude reads the log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1356,6 +1398,38 @@ Ostagar, Korcari Wilds, Tower of Ishal (pre):
 - skip pre trap: grease trap barrels in fights
 - skip pre barrel: grease trap barrels and plain barrels, loot or fights
 - skip pre note: a loose note, read by the scanner like any object
+
+Circle Tower (cir), goal 3. The Fade areas (cir3*) are the Fade guide's (G line of locguide.txt):
+coverage.py and assistcheck.py leave their tags out.
+- skip cir templar: templars at the docks and in the tower are ambient, scene people or enemies (possessed / charmed templars: Враги); the knight-commander is c_greagoir
+- skip cir demon: demons are enemies (Враги) or come with scenes (the room on floor 4 is c_door4, without naming what waits there)
+- skip cir lake: urn200cr_cultist_lake_boss and the cultists are a later Urn-quest ambush at the docks, a fight that comes by itself
+- skip cir abomination: abominations are enemies (Враги)
+- skip cir calenhad: a codex book (cir230ip_bc_bks_calenhad), found by the scanner like any codex
+- skip cir blood: the blood mages of floor 2 attack by themselves and their survivor talks to you in a scene; the Harrowing ones are the c_fight scene
+- skip cir desire: the desire demon and her templar on floor 4 meet you in a scene behind a door; enemies or a talk that starts by itself
+- skip cir statue: "Маг Горвиш" (cir100ip_lt_statue) is one of the summoning objects named in the c_summ texts (the target is the font); the Reaching statues are c_statue1-4 (tags statue1-4)
+- skip cir corpse: bodies to loot (Добыча) or corpse enemies (Враги)
+- skip cir uldred: the boss of the Harrowing chamber (c_fight), never named before the scene
+- skip cir deserter: the deserter's two thugs come with him (c_deserter leads to Sammael himself)
+- skip cir kester: the boatman is an optional talk; the crossing is c_carroll (Kester can also take you, TO_TOWER from his dialogue: c_carroll is done by the same flag)
+- skip cir chest: chests are loot (Добыча); Irving's chest is a locked chest in his room
+- skip cir book: book piles are loot or codex entries found by the scanner; the torn summoning book is c_summ0
+- skip cir arcane: the arcane horror is an enemy (Враги)
+- skip cir horror: see arcane
+- skip cir owain: the Tranquil on floor 2 speaks by himself as you enter (trigger cir210tr_owain_speaks); no quest step
+- skip cir tranquil: the Tranquil on floor 3 is a lesser shade enemy in disguise (cir220cr_tranquil_mon), Враги
+- skip cir lesser: lesser rage demons are enemies (Враги)
+- skip cir possessed: possessed templars are enemies (Враги)
+- skip cir spirit: cir220cr_abom_spirit is an abomination (Враги)
+- skip cir petra: Petra and the apprentices on floor 1 are optional talks with no quest
+- skip cir cullen: the trapped templar on floor 4 talks by himself when you come near (trigger cir230tr_cullen_conv); c_harrow walks past him, and naming him before would spoil the meeting
+- skip cir bestiary: a summoning object named in the c_summ3 / c_summ4 texts (the target is the font)
+- skip cir table: a summoning object named in the c_summ texts; genip_table_small is furniture
+- skip cir innkeeper: a merchant, listed by the scanner
+- skip cir shambling: shambling corpses are enemies (Враги); cir200ip_shambling_door is a scene door
+- skip cir rage: rage abominations are enemies (Враги)
+- skip cir foreshadow: what the fourth summoning calls up (c_summ4 does not name it)
 
 Lothering (lot):
 - skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers

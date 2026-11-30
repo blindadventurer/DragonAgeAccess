@@ -211,3 +211,80 @@ S;side;l_traps1;traps;traps:0,!traps:3,!traps:4,!traps:5,!traps:7;traps:3|traps:
 S;side;l_donall;donall;donall:6,!donall:2;donall:2;lot110cr_ser_donall@lot110ar_chantry;Отдайте медальон погибшего храмовника сэру Доналлу в церкви
 S;side;l_blackstone;blackstone;!blackstone:0,!blackstone:1;blackstone:0|blackstone:1;lite_fite_blackstone@lot120ar_danes_refuge;В таверне сидит связной Блэкстоунских вольных. С ним можно поговорить
 S;side;l_patter;conscripts;conscripts:0,!conscripts:4,!conscripts:8,!conscripts:2,!conscripts:7;conscripts:4|conscripts:8|conscripts:1|conscripts:2;lite_conscripts_patter@lot110ar_chantry;Отнесите письмо о призыве Паттеру Гритчу, он в церкви Лотеринга
+
+# ==== Circle Tower: Lake Calenhad docks, the inn, the tower's four floors, the Harrowing chamber
+# (module cir, goal 3). Facts: tools\plotinfo.py on plt_cir000pt_*.plo, plt_cir300pt_fade.plo and
+# the side plots below (flags, journal, Plot Assist, setters); tags and names from cir*.are and the
+# .utp / .utc templates; the order from the IGN walkthrough 154-172, 259, 280, 292.
+# The Fade (areas cir3*) is led by the Fade guide (fade.txt, core\src\scan_fade.cpp): the G line
+# below hands those areas over, Задания there are the Fade guide's; the c_fade step only says so.
+M;cir;Башня Круга магов
+G;cir3;the Fade guide (fade.txt, scan_fade.cpp) leads in the Circle Tower Fade
+
+
+P;circle;cir000pt_main
+P;ctalk;cir000pt_talked_to
+P;litany;cir000pt_litany
+P;cfade;cir300pt_fade
+P;coll;lite_mage_collective
+P;deserters;lite_fite_deserters
+P;witness;lite_rogue_witness
+P;condol;lite_fite_condolences
+P;summ;lite_summoning
+P;reach;lite_tow_reach
+P;reachcod;cod_lite_tow_reach
+P;pages;lite_tow_pages
+P;pagecod;cod_lite_tow_pages
+
+# ---- The docks: the templar at the crossing takes you over (cir100_carroll sets 28 TO_TOWER).
+S;main;c_carroll;circle;!circle:28,@cir1;circle:28;cir100cr_carroll@cir100ar_docks;Башня Круга магов стоит на острове посреди озера. Поговорите с храмовником на причале, он охраняет переправу
+# ---- Floor 1: the knight-commander, the door inward, the elder mage, her barrier.
+S;main;c_greagoir;ctalk;circle:28,!ctalk:1,!circle:36,@cir200;ctalk:1;cir200cr_greagoir@cir200ar_tower_level_1;Поговорите с рыцарем-командором у входа в башню
+S;main;c_inside;circle;ctalk:1,!circle:31,!circle:36,@cir200;circle:31;cir200ip_wynne_intro_door@cir200ar_tower_level_1;Когда будете готовы, пройдите в металлическую дверь вглубь башни и идите по коридору первого этажа к дальней двери. Интендант у входа продаёт снаряжение
+S;main;c_wynne;circle;circle:31,!circle:7,!circle:6,!circle:32,!circle:36,@cir200;circle:7|circle:6|circle:32;gen00fl_wynne@cir200ar_tower_level_1;Поговорите со старшей чародейкой у двери
+S;main;c_barrier;circle;circle:7,!circle:22,!circle:48,!circle:36,@cir200;circle:22|circle:48;cir200ip_wynne_barrier@cir200ar_tower_level_1;Подойдите к барьеру на двери дальше по коридору, Винн снимет его
+S;main;c_up2;circle;circle:22|circle:48|circle:6|circle:32,!circle:36,@cir200;-;cir200ip_to_level_2@cir200ar_tower_level_1;Пройдите через библиотеку к центру этажа и поднимитесь по лестнице на второй этаж
+# ---- Floors 2-4 up to the room where the party falls asleep (ENTER_FADE, cir300_sloth_demon).
+# The door there has the tag cir230ip_to_level_3 like the stairs, so the step leads to the
+# waypoint in that room (cir230wp_pc_returns_from_fade, "отметка").
+S;main;c_up3;circle;!circle:36,!cfade:0,@cir210;-;cir210ip_to_level_3@cir210ar_tower_level_2;Пройдите второй этаж до лестницы на третий этаж и поднимитесь
+S;main;c_up4;circle;!circle:36,!cfade:0,@cir220;-;cir220ip_to_level_4@cir220ar_tower_level_3;Пройдите третий этаж до лестницы на четвёртый этаж и поднимитесь
+S;main;c_door4;cfade;!cfade:0,!circle:36,@cir230;cfade:0;cir230wp_pc_returns_from_fade@cir230ar_tower_level_4;Идите по коридору четвёртого этажа к одинокой двери на правой стороне и войдите в неё
+# ---- The Fade: the Fade guide leads (G line); back in the tower after the Sloth demon (42).
+S;main;c_fade;cfade;cfade:0,!cfade:42,@cir3;cfade:42;-;Вы в Тени. Здесь ведёт гид Тени: его цель первая в Заданиях
+S;main;c_litany;litany;cfade:42|litany:3,!litany:0,!circle:36,@cir230;litany:0;cir230cr_nialls_body@cir230ar_tower_level_4;Обыщите тело Ниалла рядом с вами и заберите Литанию Адраллы
+S;main;c_harrow;circle;cfade:42|cfade:45,!circle:15,!circle:36,!@cir240,!@cir3;circle:15|circle:36;cir230mn_to_harrowing_chamber@cir230ar_tower_level_4,cir230ip_to_harrowing@cir230ar_tower_level_4;Идите по коридорам четвёртого этажа до конца, к лестнице в Комнату для Истязаний. Она отмечена на карте
+# ---- The Harrowing chamber: the fight (ULDRED_DEAD 36, cir000ar_core), then the First Enchanter
+# (MAGES_IN_ARMY 5 / PC_STAYS 13, cir240_irving) and the end of the plot (2, cir000pt_main.ncs).
+S;main;c_fight;circle;!circle:36,@cir240;circle:36;-;Сражайтесь. Когда станет тихо, гид назовёт цель
+S;main;c_irving;circle;circle:36,!circle:2,!circle:5,!circle:13,@cir240;circle:5|circle:13|circle:2;cir240cr_irving@cir240ar_tower_harrowing;Поговорите с Первым чародеем
+S;main;c_down;circle;circle:36,!circle:2,!@cir240;circle:2;cir200cr_greagoir@cir200ar_tower_level_1;Спуститесь на первый этаж к рыцарю-командору Грегору у входа
+S;main;c_end;circle;circle:2;-;-;Дела в Башне Круга закончены. Дальше путь лежит по карте мира, задания в журнале подскажут куда
+
+# ---- Side at the docks and the inn (only there: the tower is closed behind you until the end).
+S;side;c_coll;coll;!coll:0,@cir1;coll:0;lite_mage_collective@cir100ar_docks;У причала стоит связной сообщества магов. С ним можно поговорить
+S;side;c_deserter;deserters;deserters:1,!deserters:7,!deserters:2,!deserters:3,@cir1;deserters:7|deserters:2|deserters:3;lite_fite_deserter1@cir100ar_docks;Один из дезертиров, которых ищут Блэкстоунские вольные, у причала. Поговорите с ним
+S;side;c_witness;witness;witness:1,!witness:4,!witness:9,!witness:2,@cir1;witness:4|witness:9|witness:2;lite_rogue_false_witness1@cir100ar_docks;Один из лжесвидетелей, которых вам поручили найти, у причала озера Каленхад
+S;side;c_larana;condol;condol:1,!condol:5,!condol:2,!condol:3,@cir1;condol:5|condol:2|condol:3;lite_fite_widow_larana@cir110ar_inn;Одна из вдов, которым нужно передать письмо, сидит в таверне «Избалованная принцесса» у причала
+# ---- Side in the tower: the closet on floor 2, the summoning exercises (library, floor 1), the
+# apprentice's notes and the statues (Watchguard of the Reaching), the torn pages (floor 3).
+S;side;c_godwin;ctalk;!ctalk:6,@cir210;ctalk:6;cir200ip_godwin_closet@cir210ar_tower_level_2;В одной из больших комнат второго этажа стоит шкаф, его можно открыть
+S;side;c_summ0;summ;!summ:17,!summ:1,@cir200;summ:17|summ:1;cir100ip_lt_book1@cir200ar_tower_level_1,cir100ip_lt_book1b@cir200ar_tower_level_1;В библиотеке первого этажа лежит разодранная книга. Прочтите её
+S;side;c_summ1;summ;summ:17,!summ:1,@cir2;summ:1;cir100ip_summoning_font@cir200ar_tower_level_1;Первое упражнение по призыву, в библиотеке первого этажа: коснитесь Купели призыва, затем Справочника духовных деятелей, затем Призыва Первого
+S;side;c_summ2;summ;summ:1,!summ:2,@cir2;summ:2;cir100ip_summoning_font@cir200ar_tower_level_1;Второе упражнение: Купель призыва, затем Необычная профессия Родеркома, Маг Горвиш, Призыв Второго
+S;side;c_summ3;summ;summ:2,!summ:3,@cir2;summ:3;cir100ip_summoning_font@cir200ar_tower_level_1;Третье упражнение: Купель призыва, затем Большой бестиарий Элворна, Сводная таблица знаков, Спириторум Этериалис, Маг Горвиш, Филактерия ученика, Призыв Третьего
+S;side;c_summ4;summ;summ:3,!summ:11,@cir2;summ:11;cir100ip_summoning_font@cir200ar_tower_level_1;Четвёртое упражнение: Купель призыва, затем Справочник духовных деятелей, Необычная профессия Родеркома, Маг Горвиш, Большой бестиарий Элворна, Сводная таблица знаков, Спириторум Этериалис, Маг Горвиш, Филактерия ученика. Призыв Четвёртого стоит за полкой в соседней комнате
+S;side;c_reach3;reach;!reachcod:2,!reach:7,@cir200;reachcod:2|reach:7;cir100ip_lt_appnote3@cir200ar_tower_level_1;На этом этаже лежит записка ученика. Прочтите её
+S;side;c_reach4;reach;!reachcod:3,!reach:7,@cir210;reachcod:3|reach:7;cir100ip_lt_appnote4@cir210ar_tower_level_2;На этом этаже лежит записка ученика. Прочтите её
+S;side;c_reach5;reach;!reachcod:4,!reach:7,@cir210;reachcod:4|reach:7;cir100ip_lt_appnote5@cir210ar_tower_level_2;На этом этаже лежит ещё одна записка ученика. Прочтите её
+S;side;c_reach6;reach;!reachcod:5,!reach:7,@cir220;reachcod:5|reach:7;cir100ip_lt_appnote6@cir220ar_tower_level_3;На этом этаже лежит записка ученика. Прочтите её
+S;side;c_statue1;reach;reach:7,!reach:3,!reach:1,!reach:2,@cir2;reach:3|reach:1|reach:2;cir220ip_lt_statue1@cir220ar_tower_level_3;Записки собраны. На третьем этаже осмотрите статуи по порядку, гид ведёт к первой. Если порядок собьётся, гид вернёт к первой
+S;side;c_statue2;reach;reach:3,!reach:4,!reach:1,!reach:2,@cir2;reach:4|reach:1|reach:2;cir220ip_lt_statue2@cir220ar_tower_level_3;Теперь осмотрите вторую статую
+S;side;c_statue3;reach;reach:4,!reach:5,!reach:1,!reach:2,@cir2;reach:5|reach:1|reach:2;cir220ip_lt_statue3@cir220ar_tower_level_3;Теперь осмотрите третью статую
+S;side;c_statue4;reach;reach:5,!reach:1,!reach:2,@cir2;reach:1|reach:2;cir220ip_lt_statue4@cir220ar_tower_level_3;Теперь осмотрите статую в середине этажа
+S;side;c_reachdoor;reach;reach:1,!reach:2,@cir2;reach:2;cir000ip_locked_double_door@cir200ar_tower_level_1;Спуститесь на первый этаж к запертой металлической двери в подвал и попробуйте её открыть
+S;side;c_page1;pages;!pagecod:0,!pages:1,@cir220;pagecod:0|pages:1;cir220ip_lt_page1@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+S;side;c_page2;pages;!pagecod:1,!pages:1,@cir220;pagecod:1|pages:1;cir220ip_lt_page2@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+S;side;c_page3;pages;!pagecod:2,!pages:1,@cir220;pagecod:2|pages:1;cir220ip_lt_page3@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+S;side;c_page4;pages;!pagecod:3,!pages:1,@cir220;pagecod:3|pages:1;cir220ip_lt_page4@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+S;side;c_page5;pages;!pagecod:4,!pages:1,@cir220;pagecod:4|pages:1;cir220ip_lt_page5@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её

@@ -36,6 +36,7 @@ struct LocGuide {
     std::vector<std::wstring> modules;  // "arl", "pre", "lot": one M line each, in file order
     std::unordered_map<std::wstring, std::wstring> names;  // module -> its name ("Редклиф")
     std::vector<LocStep> steps;
+    std::vector<std::wstring> handoff;  // G lines: area prefixes another guide leads ("cir3": the Fade guide)
 } g_loc;
 
 std::wstring g_locMain;     // ids of the open main steps at the last tick ("" none yet)
@@ -90,6 +91,8 @@ void LoadLoc() {
             if (f.size() > 2) g_loc.names[module] = f[2];
         } else if (f[0] == L"P" && f.size() >= 3) {
             alias[Lower(f[1])] = Lower(f[2]);
+        } else if (f[0] == L"G" && f.size() >= 2 && !f[1].empty()) {
+            g_loc.handoff.push_back(Lower(f[1]));  // the Circle Tower's Fade: the Fade guide (2026-11-30)
         } else if (f[0] == L"S" && f.size() >= 8) {
             LocStep s;
             s.main = f[1] == L"main";
@@ -306,6 +309,16 @@ const Entry* ExitTowardArea(const Player& p, const std::vector<Entry>& all, cons
 }
 
 bool LocGuideOn() { return StepsLive() && LocModule() && !g_loc.steps.empty(); }
+
+// The party is in an area a G line hands to another guide (the Circle Tower's Fade, cir3*):
+// Задания there are that guide's (scan_tasks.cpp TaskList), the step of this file only says so.
+bool LocHandedOver() {
+    if (!LocGuideOn()) return false;
+    const std::wstring& area = g_sim ? g_simArea : g_guideArea;
+    for (const std::wstring& h : g_loc.handoff)
+        if (area.compare(0, h.size(), h) == 0) return true;
+    return false;
+}
 
 // Задания (newOnes false): the open main steps, then the side steps of quests in the journal.
 // Новые задания (newOnes true): the side steps of quests not in the journal yet.

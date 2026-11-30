@@ -46,3 +46,21 @@ T;pre;left;pre210ar_flemeths_hut_ext;generic:6;
 T;lot;arrival;lot100ar_lothering;;l_tavern
 T;lot;in the tavern;lot120ar_danes_refuge;;l_tavern
 T;lot;soldiers dealt with;lot120ar_danes_refuge;soldiers:3;l_onward
+T;cir;docks;cir100ar_docks;;c_carroll
+T;cir;inn;cir110ar_inn;;c_carroll
+T;cir;arrived;cir200ar_tower_level_1;circle:28;c_greagoir
+T;cir;knight-commander;cir200ar_tower_level_1;ctalk:1;c_inside
+T;cir;the far door;cir200ar_tower_level_1;circle:31;c_wynne
+T;cir;Wynne joins;cir200ar_tower_level_1;circle:7;c_barrier
+T;cir;barrier off;cir200ar_tower_level_1;circle:22;c_up2
+T;cir;floor 2;cir210ar_tower_level_2;;c_up3
+T;cir;floor 3;cir220ar_tower_level_3;;c_up4
+T;cir;floor 4;cir230ar_tower_level_4;;c_door4
+T;cir;asleep;cir300ar_fade;cfade:0;c_fade
+T;cir;a Fade island;cir310ar_fade_burning_tower;;c_fade
+T;cir;awake;cir230ar_tower_level_4;cfade:42,litany:3,cfade:45;c_litany c_harrow
+T;cir;litany taken;cir230ar_tower_level_4;litany:0;c_harrow
+T;cir;Harrowing chamber;cir240ar_tower_harrowing;circle:15;c_fight
+T;cir;the fight over;cir240ar_tower_harrowing;circle:36;c_irving
+T;cir;mages saved;cir240ar_tower_harrowing;circle:5,circle:2;c_end
+T;cir;back at the docks;cir100ar_docks;;c_end

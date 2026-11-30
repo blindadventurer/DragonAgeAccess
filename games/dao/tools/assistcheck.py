@@ -45,6 +45,24 @@ def targets(s):
     return [t.split('@')[0].lower() for t in s[6].split(',') if t and t != '-']
 
 
+# Where each tag is placed in the checked modules' areas: a marker placed in none of them belongs
+# to another location's guide; one placed only in areas a G line hands to another guide (the
+# Fade guide in cir3*) is that guide's (2026-11-30, goal 3).
+from gff3 import GFF
+handoff = [l.split(';')[1].lower() for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8')
+           if l.startswith('G;')]
+placed = {}
+for m in mods:
+    for f in glob.glob(os.path.join(ROOT, 'work', 'sp', m + '*.are')):
+        area = os.path.basename(f)[:-4].lower()
+        try:
+            top = GFF(open(f, 'rb').read()).struct(0)
+        except Exception:
+            continue
+        for lst in ('CreatureList', 'PlaceableList', 'WaypointList', 'TriggerList'):
+            for o in top.get(lst, []) or []:
+                placed.setdefault((o.get('Tag') or '').lower(), set()).add(area)
+
 files = set()
 for m in mods:
     files |= set(glob.glob(os.path.join(ROOT, 'work', 'sp', 'plt_%s*.plo' % m)))
@@ -62,10 +80,21 @@ for f in sorted(files):
             for a in fl.get(13019) or []:
                 if a[13021] != 255:
                     continue
-                tag = a[13020].strip('\x00').lower()
+                tag = (a[13020] or '').strip('\x00').lower()
                 n = fl[13001]
                 direct = [s[2] for s in steps if (name, n) in toks(s[4]) and tag in targets(s)]
                 tied = [s[2] for s in steps if s[2] in ties.get((name, n), ()) and tag in targets(s)]
+                where = placed.get(tag, set())
+                ours = any(name.startswith(m) for m in mods)
+                if not (direct or tied):
+                    if (where and all(any(w.startswith(h) for h in handoff) for w in where)) or \
+                            (not where and any(tag.startswith(h) for h in handoff)):
+                        print('HANDOFF %-26s %3d %-22s (%s)' % (name, n, tag, ' '.join(sorted(where)) or 'by its tag'))
+                        continue
+                    if not where and not ours:
+                        print('ELSEWHERE %-24s %3d %-22s (a plot of another location, tag not placed in %s)' % (
+                            name, n, tag, ' '.join(mods)))
+                        continue
                 if direct or tied:
                     ok += 1
                     print('OK      %-26s %3d %-22s %s' % (name, n, tag, ','.join(direct) or 'tied ' + ','.join(tied)))

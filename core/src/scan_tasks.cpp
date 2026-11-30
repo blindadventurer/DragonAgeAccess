@@ -117,7 +117,15 @@ std::vector<Entry> TaskList(void* movie, const Player& p, const std::vector<Entr
     DWORD now = GetTickCount();
     if (movie) PollQuests(movie, now, false);
     // A location with a hand-made walkthrough (Redcliffe, 2026-11-28): its steps only.
-    if (LocGuideOn()) return LocTaskList(p, all, false);
+    if (LocGuideOn()) {
+        // The Circle Tower's Fade (G line of locguide.txt): the Fade guide's goal and the
+        // essences it cannot take now; the location guide's own step only when it has none.
+        if (LocHandedOver()) {
+            FadeTasks(movie, p, out);
+            if (!out.empty()) return out;
+        }
+        return LocTaskList(p, all, false);
+    }
     // Only the quest made active in the journal (player 2026-11-26: "только когда мы
     // через журнал сделали задание активным"): it, its sub-quests when it is a parent,
     // and in the Fade the Fade guide when the active quest is one of the Fade's.
