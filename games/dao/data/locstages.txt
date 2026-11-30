@@ -89,3 +89,37 @@ T;ntb/elves;a way through;ntb210ar_brecilian_forestne;nmain:27;n_through
 T;ntb/elves;upper ruins;ntb310ar_top_level;nmain:33,nmain:34;n_top
 T;ntb/elves;the white wolf killed;ntb340ar_lair_of_werewolves;ntalk:10,lady:2,nmain:32;n_heart
 T;ntb/elves;the heart given;ntb100ar_dalish_camp;nmain:0;n_end
+T;orz;mountain pass;orz100ar_mountain_pass;omain:14;z_gate
+T;orz;gates open;orz200ar_commons;omain:1;z_captain
+T;orz;two sides;orz200ar_commons;omain:2,wfh:5,wfb:5;z_dulin z_vartag
+T;orz;Dulin's task;orz330ar_harrowmonts_estate;wfh:7,wh1:2,hprov:0,wfb:20;h_proving
+T;orz;Proving won;orz260ar_proving;hprov:1,wh1:8;h_proved
+T;orz;Harrowmont's task;orz210ar_tapsters;wh1:3,wh2:6;h_task2
+T;orz;the Carta;orz300ar_nobles_quarter;wh2:0,carta:5;k_ask
+T;orz;the hidden door;orz400ar_slums;carta:3;k_house
+T;orz;the open house;orz410ar_players_home;;k_house2
+T;orz;the key;orz400ar_slums;carta:1;k_door
+T;orz;the hideout;orz230ar_gangsters_hideout;carta:0,carta:13;k_jarvia
+T;orz;Jarvia dead;orz230ar_gangsters_hideout;carta:6,wh2:5;h_carta
+T;orz;the Paragon;orz330ar_harrowmonts_estate;wh2:1,wh3:0,anvil:0;d_enter
+T;orz;Caridin's Cross;orz510ar_caridins_cross;;d_cross
+T;orz;Ortan thaig;orz530ar_ortan_thaig;;d_journal
+T;orz;the journal;orz530ar_ortan_thaig;anvil:20;d_ortan
+T;orz;Dead Trenches;orz550ar_dead_trenches;anvil:2;d_trench
+T;orz;the Anvil;orz540ar_anvil_of_the_void;;d_branka
+T;orz;the traps;orz540ar_anvil_of_the_void;anvil:17;a_traps
+T;orz;Caridin killed;orz540ar_anvil_of_the_void;anvil:37;a_branka
+T;orz;the crown;orz540ar_anvil_of_the_void;anvil:4,wh3:5;r_back5
+T;orz;the Assembly;orz340ar_assembly;;r_back
+T;orz;the king chosen;orz340ar_assembly;omain:8;r_end
+T;orz/bhelen;two sides;orz200ar_commons;omain:14,omain:1,omain:2,wfh:5,wfb:5;z_dulin z_vartag
+T;orz/bhelen;Vartag's task;orz340ar_assembly;wfb:7,wb1:0,helmi:0,dace:0,wfh:4;b_helmi b_dace
+T;orz/bhelen;Lady Dace refuses;orz300ar_nobles_quarter;helmi:1,dace:3;b_dace
+T;orz/bhelen;to Lord Dace;orz300ar_nobles_quarter;dace:4;b_lorddace0
+T;orz/bhelen;Aeducan thaig;orz520ar_aeducan_thaig;;b_lorddace
+T;orz/bhelen;debts settled;orz340ar_assembly;dace:1,wb1:7;b_back1
+T;orz/bhelen;the prince;orz340ar_assembly;wb1:1,wb2:4;b_task2
+T;orz/bhelen;the Carta;orz320ar_royal_palace;wb2:0,carta:5;k_ask
+T;orz/bhelen;Jarvia dead;orz230ar_gangsters_hideout;carta:13,carta:6,wb2:5;b_carta
+T;orz/bhelen;the Paragon;orz320ar_royal_palace;wb2:1,wb3:0,anvil:0;d_enter
+T;orz/bhelen;the king chosen;orz340ar_assembly;anvil:4,wb3:5,omain:7;r_end

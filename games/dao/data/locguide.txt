@@ -92,6 +92,8 @@ S;side;gate;castle;castle:4,@arl200;castle:12;arl200ip_gate_lever@arl200ar_redcl
 S;side;valena1;valena;valena:0,@arl2;valena:1|valena:2|valena:10|valena:3|valena:7;arl210cr_valena@arl220ar_castle_main_floor;Поищите Валену, дочь кузнеца, в замке
 # Outside the castle: the journal also marks Valena in the smithy (where she stands later), so the
 # raw marker led round between the village and the smithy (player test 2026-11-30 00:41). Text only.
+P;pieces;lite_rogue_pieces
+S;side;deaddrop4;pieces;pieces:1,!pieces:15,!pieces:16,@arl1;pieces:15|pieces:16;liteip_rogue_deaddrop4@arl100ar_redcliffe_village;Один из тайников для мешочков К. в деревне Редклиф
 S;side;valena0;valena;valena:0,!@arl2;valena:1|valena:2|valena:10|valena:3|valena:7;-;Оуэн просил найти его дочь Валену в замке. Ищите её, когда попадёте в замок
 
 # ---- The possessed boy: Isolde's choice, the Circle, the Fade.
@@ -288,6 +290,13 @@ S;side;c_page2;pages;!pagecod:1,!pages:1,@cir220;pagecod:1|pages:1;cir220ip_lt_p
 S;side;c_page3;pages;!pagecod:2,!pages:1,@cir220;pagecod:2|pages:1;cir220ip_lt_page3@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
 S;side;c_page4;pages;!pagecod:3,!pages:1,@cir220;pagecod:3|pages:1;cir220ip_lt_page4@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
 S;side;c_page5;pages;!pagecod:4,!pages:1,@cir220;pagecod:4|pages:1;cir220ip_lt_page5@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+# ---- Errands from Orzammar that end in the tower (their markers: orz200pt_dagna 0, orz400pt_rogek 0).
+P;dagna;orz200pt_dagna
+P;rogek;orz400pt_rogek
+P;pieces;lite_rogue_pieces
+S;side;c_deaddrop3;pieces;pieces:1,!pieces:8,!pieces:12,@cir1;pieces:8|pieces:12;liteip_rogue_deaddrop3@cir110ar_inn;Один из тайников для мешочков К. в таверне «Избалованная принцесса» у причала
+S;side;c_dagna;dagna;dagna:0,!dagna:2,!dagna:6,!dagna:7,!dagna:11,!dagna:14,circle:2;dagna:2|dagna:6|dagna:7|dagna:11|dagna:14;cir240cr_irving_post@cir200ar_tower_level_1;Передайте Первому чародею просьбу Дагны из Орзаммара
+S;side;c_godwin2;rogek;rogek:0,!rogek:5,!rogek:8,!rogek:9;rogek:5|rogek:8|rogek:9;cir210cr_godwin@cir210ar_tower_level_2;Отдайте лириум Рогека магу Годвину на втором этаже башни
 
 # ==== The Brecilian Forest: the Dalish camp, the west and east forest, the ruins, the werewolves'
 # lair (module ntb, goal 4). Facts: tools\plotinfo.py on plt_ntb*.plo and the side plots below
@@ -373,3 +382,140 @@ S;side;s_terms;terms;terms:1,!terms:10,!terms:2,!terms:3;terms:10|terms:2|terms:
 S;side;r_tablet;ritual;!ritual:16,!ritual:4,@ntb330;ritual:16|ritual:4;ntb330wp_tablet@ntb330ar_lair_of_the_undead;В саркофаге боковой комнаты большого зала лежит глиняная табличка. Возьмите её
 S;side;r_ritual;ritual;ritual:16,!ritual:4;ritual:4;ntb330ip_fountain@ntb330ar_lair_of_the_undead;Обряд с таблички: у фонтана возьмите кувшин с водой. На алтаре у стены поставьте кувшин, преклоните колени и помолитесь, отпейте глоток и заберите кувшин. Вернитесь к фонтану и вылейте остаток воды
 S;side;r_phyl;phyl;phyl:1,!phyl:5,!phyl:0;phyl:5|phyl:0;ntb330ip_phylactery_altar@ntb330ar_lair_of_the_undead;Положите Камень души на каменный алтарь, чтобы освободить Сущность
+
+# ==== Orzammar and the Deep Roads up to the Anvil of the Void (module orz, goal 5): the mountain pass,
+# the Hall of Heroes, the Commons, the Diamond Quarter, Dust Town, the Carta hideout, the Proving,
+# Aeducan thaig, Caridin's Cross, Ortan thaig, the Dead Trenches, the Anvil. Facts: tools\plotinfo.py
+# on plt_orz*.plo (flags, journal, Plot Assist, setters); most steps follow the game's own markers
+# (Plot Assist): a marker step is open while its flag holds and none of the flags that switch the
+# marker off does (built by a scratch generator from the marker table, 2026-11-30); the texts follow
+# the journal's own titles; the order from the IGN walkthrough 174-213. Both sides (Harrowmont,
+# Bhelen) and playing both (the _da plots).
+M;orz;Орзаммар
+
+X;orz100ip_to_hall_of_heroes;the gate guards let you in once they accept the treaty (orzpt_main 1 ORZAMMAR_GATES_OPEN, orz100_entguard); until then z_gate leads to them, and every other step of the city waits behind it
+X;orz400ip_carta_door;the hidden Carta door opens with the finger-bone key (orzpt_carta 1); k_door says so, other routes go through the Commons
+
+P;omain;orzpt_main
+P;wfh;orzpt_wfharrow
+P;wfb;orzpt_wfbhelen
+P;wh1;orzpt_wfharrow_t1
+P;wh2;orzpt_wfharrow_t2
+P;wh3;orzpt_wfharrow_t3
+P;wb1;orzpt_wfbhelen_t1
+P;wb2;orzpt_wfbhelen_t2
+P;wb3;orzpt_wfbhelen_t3
+P;whda;orzpt_wfharrow_da
+P;wbda;orzpt_wfbhelen_da
+P;hprov;orz260pt_harrowproving
+P;helmi;orz340pt_talk_to_helmi
+P;dace;orz340pt_find_lord_dace
+P;carta;orzpt_carta
+P;anvil;orzpt_anvil
+P;burkel;orz200pt_burkel
+P;dagna;orz200pt_dagna
+P;filda;orz200pt_filda
+P;wrangler;orz200pt_wrangler
+P;baizyl;orz260pt_baizyl
+P;gwiddon;orz260pt_gwiddon
+P;orta;orz310pt_orta
+P;thief;orz310pt_thief
+P;assembly;orz340pt_assembly
+P;rogek;orz400pt_rogek
+P;zerlinda;orz400pt_zerlinda
+P;drifters;orz510pt_drifters
+P;legion;orz510pt_legion
+P;topsider;orz510pt_topsider
+P;golem;orz540pt_golem_registry
+P;deadcaste;orz550pt_dead_caste
+P;city;orzpt_city
+P;witness;lite_rogue_witness
+P;pieces;lite_rogue_pieces
+P;massembly;lite_multi_assembly
+
+# ---- The gates and the city (orzpt_main 14 -> 1 gates open -> 2 the factions).
+S;main;z_gate;omain;omain:14,!omain:1,!omain:2,!omain:7,!omain:8;omain:1|omain:2|omain:7|omain:8;orz100cr_entguard@orz100ar_mountain_pass;Идите к воротам Орзаммара и поговорите со стражей
+S;main;z_captain;omain;omain:1,!omain:2,!wfh:5,!wfb:5,!omain:7,!omain:8;omain:2|wfh:5|wfb:5;orz200cr_guardsman@orz200ar_commons;В Торговых рядах поговорите с начальником стражи
+# ---- The two sides: Lord Harrowmont (Dulin Forender) or Prince Bhelen (Vartag Gavorn).
+S;main;z_dulin;wfh;wfh:5,!wfh:4,!wfh:7,!omain:7,!omain:8;wfh:4|wfh:7;orz330cr_dulin@orz330ar_harrowmonts_estate,orz330cr_dulin@orz210ar_tapsters;Сторонники лорда Харроумонта: поговорите с Дулином Фориндером в Алмазном квартале, в поместье Харроумонта
+S;main;z_vartag;wfb;wfb:5,!wfb:7,!wfb:20,!omain:7,!omain:8;wfb:7|wfb:20;orz340cr_vartag@orz340ar_assembly;Сторонники принца Белена: поговорите с Вартагом Гаворном в Зале Собраний Алмазного квартала
+# ---- Harrowmont's three tasks: the Proving, Jarvia's Carta, the Paragon Branka.
+S;main;h_ready;wh1;wh1:4,!wh1:2,!wh1:3,!wh1:5,!wh1:7;wh1:2|wh1:3|wh1:5|wh1:7;orz330cr_dulin@orz330ar_harrowmonts_estate,orz330cr_dulin@orz210ar_tapsters;Поговорите с Дулином, когда будете готовы сражаться на Испытаниях на стороне Харроумонта
+S;main;h_proving;hprov;hprov:0,!hprov:1,!hprov:2,!hprov:3;hprov:1|hprov:2|hprov:3;orz260cr_provmaster@orz260ar_proving;Идите на Арену Испытаний в Торговых рядах и поговорите с распорядителем Испытаний
+S;main;h_proved;wh1;wh1:8,!wh1:3,!wh1:5,!wh1:7;wh1:3|wh1:5|wh1:7;orz330cr_dulin@orz210ar_tapsters,orz330cr_dulin@orz330ar_harrowmonts_estate;Вернитесь к Дулину Фориндеру: он ждёт в таверне Тапстера в Торговых рядах
+S;main;h_task2;wh2;wh2:6|wh2:2,!wh2:0,!wh2:1,!wh2:3,!wh2:4;wh2:0|wh2:1|wh2:3|wh2:4;orz330cr_harrowmont@orz330ar_harrowmonts_estate;Поговорите с лордом Харроумонтом в его поместье
+S;main;h_carta;wh2;wh2:5,!wh2:1,!wh2:3,!wh2:4;wh2:1|wh2:3|wh2:4;orz330cr_harrowmont@orz330ar_harrowmonts_estate;Джарвия мертва. Вернитесь к лорду Харроумонту
+S;main;h_task3;wh3;wh3:7|wh3:2,!wh3:0,!wh3:1,!wh3:3,!wh3:4,!wh3:5;wh3:0|wh3:1|wh3:3|wh3:4|wh3:5;orz330cr_harrowmont@orz330ar_harrowmonts_estate;Поговорите с лордом Харроумонтом в его поместье
+# ---- Bhelen's three tasks: the debts of Lord Helmi and Lady Dace, Jarvia, Branka.
+S;main;b_decide;wb1;wb1:2,!wb1:0,!wb1:1,!wb1:3,!wb1:6;wb1:0|wb1:1|wb1:3|wb1:6;orz340cr_vartag@orz340ar_assembly;Решите, будете ли вы помогать принцу Белену, и скажите об этом Вартагу в Зале Собраний
+S;main;b_helmi;helmi;helmi:0,!helmi:1,!helmi:2;helmi:1|helmi:2;orz210cr_lordhelmi@orz210ar_tapsters;Отнесите долговые расписки лорду Хельми: он в таверне Тапстера в Торговых рядах
+S;main;b_dace;dace;dace:0|dace:3,!dace:1,!dace:2,!dace:4;dace:1|dace:2|dace:4;orz300cr_ladydace@orz300ar_nobles_quarter;Отнесите долговые расписки леди Дейс в Алмазный квартал
+S;main;b_lorddace;dace;dace:4,!dace:1,!dace:2,@orz520;dace:1|dace:2;orz520cr_lord_dace@orz520ar_aeducan_thaig;Найдите лорда Анвера Дейса на Глубинных тропах, в тейге Эдукан, и поговорите с ним
+S;main;b_lorddace0;dace;dace:4,!dace:1,!dace:2,!@orz5;dace:1|dace:2;wmt_und_orzammar_commons@orz200ar_commons;Лорд Анвер Дейс на Глубинных тропах, в тейге Эдукан. Вход на Глубинные тропы в Торговых рядах, у шахты
+S;main;b_back1;wb1;wb1:7,!wb1:1,!wb1:3,!wb1:6;wb1:1|wb1:3|wb1:6;orz340cr_vartag@orz340ar_assembly;Вернитесь к Вартагу в Зал Собраний
+S;main;b_vartag2;wb2;wb2:6,!wb2:0,!wb2:1,!wb2:2,!wb2:3,!wb2:4,!wb2:5;wb2:0|wb2:1|wb2:2|wb2:3|wb2:4|wb2:5;orz340cr_vartag@orz340ar_assembly;Поговорите с Вартагом, когда будете готовы к аудиенции у принца
+S;main;b_task2;wb2;wb2:4|wb2:2,!wb2:0,!wb2:1,!wb2:3,!wb2:6;wb2:0|wb2:1|wb2:3|wb2:6;orz320cr_bhelen@orz320ar_royal_palace;Поговорите с принцем Беленом в королевском дворце
+S;main;b_carta;wb2;wb2:5,!wb2:1,!wb2:3,!wb2:6;wb2:1|wb2:3|wb2:6;orz320cr_bhelen@orz320ar_royal_palace;Джарвия мертва. Вернитесь к принцу Белену во дворец
+S;main;b_task3;wb3;wb3:8|wb3:2,!wb3:0,!wb3:3,!wb3:4,!wb3:5;wb3:0|wb3:3|wb3:4|wb3:5;orz320cr_bhelen@orz320ar_royal_palace;Поговорите с принцем Беленом во дворце
+# ---- Playing both sides (the _da plots): the evidence in the hideout, the other side.
+S;main;x_letters;whda;whda:0|whda:5,!whda:1,!whda:3,!whda:6,!whda:7;whda:1|whda:3|whda:6|whda:7;orz230ip_trianletters@orz230ar_gangsters_hideout;Найдите в убежище Джарвии доказательства связи Белена с убийством принца Триана
+S;main;x_dulin;whda;whda:7|whda:10,!whda:1,!whda:3,!whda:4,!whda:6;whda:1|whda:3|whda:4|whda:6;orz330cr_dulin@orz330ar_harrowmonts_estate,orz330cr_dulin@orz210ar_tapsters;Вернитесь к Дулину Фориндеру
+S;main;x_bhelen;whda;whda:9,!whda:3,!whda:10;whda:3|whda:10;orz320cr_bhelen@orz320ar_royal_palace;Узнайте у принца Белена, что он поручит вам дальше
+S;main;x_chest;wbda;wbda:0,!wbda:3,!wbda:5,!wbda:6;wbda:3|wbda:5|wbda:6;orz230ip_jarvia_chest@orz230ar_gangsters_hideout;Подбросьте уличающие бумаги в сундук Джарвии в её убежище
+S;main;x_vartag;wbda;wbda:5|wbda:9,!wbda:1,!wbda:3,!wbda:6;wbda:1|wbda:3|wbda:6;orz340cr_vartag@orz340ar_assembly;Вернитесь к Вартагу в Зал Собраний
+S;main;x_harrow;wbda;wbda:8,!wbda:1,!wbda:3,!wbda:9;wbda:1|wbda:3|wbda:9;orz330cr_harrowmont@orz330ar_harrowmonts_estate;Поговорите с лордом Харроумонтом по заданию Вартага
+# ---- Jarvia's hideout (orzpt_carta 5 accepted, 3 the door known, 1 the finger-bone key, 13 in, 6 dead).
+S;main;k_ask;carta;carta:5,!carta:3,!carta:1,!carta:13,!carta:0,!carta:6,!@orz230;carta:3|carta:1|carta:13|carta:0|carta:6;orz400cr_nadezda@orz400ar_slums;Убежище Джарвии где-то под Пыльным городом. Расспросите жителей Пыльного города
+S;main;k_house;carta;carta:3|carta:7,!carta:1,!carta:13,!carta:0,!carta:6,!@orz410,!@orz230;carta:1|carta:13|carta:0|carta:6;orz400ip_to_home@orz400ar_slums;Загляните в открытый дом в дальнем конце Пыльного города
+S;main;k_house2;carta;carta:3|carta:7,!carta:1,!carta:13,!carta:0,!carta:6,@orz410;carta:1|carta:13|carta:0|carta:6;-;Ищите здесь ключ из костяшки пальца
+S;main;k_door;carta;carta:1,!carta:0,!carta:13,!carta:6,!@orz230;carta:0|carta:13|carta:6;orz400ip_carta_door@orz400ar_slums;Ключ у вас. Откройте им потайную дверь в Пыльном городе
+S;main;k_jarvia;carta;carta:5|carta:13|carta:0,!carta:6,@orz230;carta:6;orz230cr_jarvia@orz230ar_gangsters_hideout;Пройдите убежище Хартии и найдите Джарвию
+# ---- The Deep Roads (orzpt_anvil 0 accepted by either side, 20 Branka's journal read, 2 Hespith,
+# 39 / 17 / 28 / 37 at the Anvil). The Deep Roads areas are joined by the Deep Roads map, not by
+# exits: each area has its own step to the exit on the way.
+S;main;d_enter;anvil;anvil:0|anvil:44,!anvil:20,!anvil:2,!@orz5,!anvil:4,!anvil:10,!anvil:26;anvil:20|anvil:2;wmt_und_orzammar_commons@orz200ar_commons;Отправляйтесь на Глубинные тропы искать Совершенную Бранку. Вход у шахты в Торговых рядах, стража теперь пропустит
+S;main;d_cross;anvil;anvil:0|anvil:44,!anvil:20,!anvil:2,@orz510,!anvil:4,!anvil:10,!anvil:26;anvil:20|anvil:2;wmw_caridins_east@orz510ar_caridins_cross;Пройдите Перекрёсток Каридина к восточному выходу, в сторону тейга Ортан
+S;main;d_aeducan;anvil;anvil:0|anvil:44,!anvil:20,!anvil:2,@orz520,!anvil:4,!anvil:10,!anvil:26;anvil:20|anvil:2;wmt_und_cc_to_ortan@orz520ar_aeducan_thaig;Путь к тейгу Ортан идёт через карту Глубинных троп: выход здесь
+S;main;d_journal;anvil;anvil:0|anvil:44,!anvil:20,@orz530,!anvil:4,!anvil:10,!anvil:26;anvil:20;orz530ip_branka_journal@orz530ar_ortan_thaig;Говорят, Бранка ушла в сторону тейга Ортан. Ищите её следы в тейге
+S;main;d_ortan;anvil;anvil:20,!anvil:2,!anvil:39,@orz530;anvil:2|anvil:39;wmt_und_cc_to_trenches@orz530ar_ortan_thaig;Следуйте по пути Бранки: выход к Мёртвым Рвам в дальнем конце тейга
+S;main;d_trench;anvil;anvil:20|anvil:2,!anvil:39,!anvil:17,@orz550;anvil:39|anvil:17;wmt_und_trenches_to_anvil@orz550ar_dead_trenches;Пройдите Мёртвые Рвы по пути Бранки до их дальнего конца
+S;main;d_branka;anvil;anvil:20|anvil:2,!anvil:4,!anvil:10,!anvil:17,!anvil:26,!anvil:28,!anvil:33,!anvil:34,!anvil:39,@orz540;anvil:4|anvil:10|anvil:17|anvil:26|anvil:28|anvil:33|anvil:34|anvil:39;orz540cr_branka@orz540ar_anvil_of_the_void;Следуйте по пути Бранки
+S;main;a_help;anvil;anvil:39,!anvil:4,!anvil:10,!anvil:26,!anvil:33,!anvil:34,!anvil:37,!anvil:17;anvil:4|anvil:10|anvil:26|anvil:33|anvil:34|anvil:37|anvil:17;orz540cr_caridin@orz540ar_anvil_of_the_void;Помогите Бранке добраться до Наковальни Пустоты
+S;main;a_traps;anvil;anvil:17,!anvil:4,!anvil:10,!anvil:26,!anvil:33,!anvil:34,!anvil:37;anvil:4|anvil:10|anvil:26|anvil:33|anvil:34|anvil:37;orz540cr_caridin@orz540ar_anvil_of_the_void;Избегайте ловушек и доберитесь до Наковальни
+S;main;a_caridin;anvil;anvil:28,!anvil:4,!anvil:10,!anvil:26,!anvil:33,!anvil:34,!anvil:37;anvil:4|anvil:10|anvil:26|anvil:33|anvil:34|anvil:37;orz540cr_caridin@orz540ar_anvil_of_the_void;Поговорите с Каридином
+S;main;a_branka;anvil;anvil:37,!anvil:4,!anvil:10,!anvil:26,!anvil:33,!anvil:34;anvil:4|anvil:10|anvil:26|anvil:33|anvil:34;orz540cr_branka@orz540ar_anvil_of_the_void;Поговорите с Бранкой
+# ---- Back with the crown (t3 5 RETURN), the Assembly picks the king (orzpt_main 7 / 8).
+S;main;r_back;wh3;wh3:5|wb3:5,!omain:7,!omain:8,!@orz5;omain:7|omain:8;orz340ip_assembly_door@orz340ar_assembly;Корона у вас. Идите в Зал Собраний в Алмазном квартале
+S;main;r_back5;wh3;wh3:5|wb3:5,!omain:7,!omain:8,@orz5;omain:7|omain:8;-;Корона у вас. Возвращайтесь в Орзаммар по карте Глубинных троп
+S;main;r_end;omain;omain:7|omain:8;-;-;Дела в Орзаммаре закончены. Дальше путь лежит по карте мира, задания в журнале подскажут куда
+
+# ---- Side: from the game's markers (done = the flags that switch the marker off).
+S;side;s_burkel;burkel;burkel:5,!burkel:1,!burkel:2;burkel:1|burkel:2;orz200cr_burkel@orz250ar_chantry,orz200cr_burkel@orz200ar_commons;Вернитесь к брату Беркелу
+S;side;s_shaper;burkel;burkel:0,!burkel:1,!burkel:2,!burkel:5;burkel:1|burkel:2|burkel:5;orz310cr_shaper@orz310ar_shaperate;Поговорите о церкви брата Беркела с Летописцем в Палате Летописцев
+S;side;s_janar;dagna;dagna:0,!dagna:4;dagna:4;orz240cr_janar@orz240ar_gangsters_shop;Поговорите об учёбе Дагны с её отцом, оружейником Джанаром
+S;side;s_dagna;dagna;dagna:4|dagna:7|dagna:14,!dagna:2,!dagna:6,!dagna:11,@orz;dagna:2|dagna:6|dagna:11;orz200cr_dagna@orz200ar_commons;Вернитесь к Дагне в Торговые ряды
+S;side;s_ruck;filda;filda:0,!filda:1,!filda:2,!filda:4,!filda:6,!filda:7,!filda:8,!filda:11,@orz530;filda:1|filda:2|filda:4|filda:6|filda:7|filda:8|filda:11;orz530wp_ruck_moveto@orz530ar_ortan_thaig;Сын Фильды Рук пропал на Глубинных тропах. Ищите его в тейге Ортан
+S;side;s_filda;filda;filda:6|filda:7|filda:8,!filda:1,!filda:2,!filda:4,!filda:11;filda:1|filda:2|filda:4|filda:11;orz200cr_filda@orz200ar_commons;Вернитесь к Фильде в Торговые ряды
+S;side;s_nug;wrangler;wrangler:2,!wrangler:1;wrangler:1;orz200cr_nug_wrangler@orz200ar_commons;Наг у вас. Отнесите его пастуху нагов в Торговых рядах
+S;side;s_baizyl;baizyl;baizyl:3|baizyl:6,!baizyl:2,!baizyl:7,!baizyl:10;baizyl:2|baizyl:7|baizyl:10;orz260cr_baizyl@orz260ar_proving;Поговорите с Байзилом на Арене Испытаний
+S;side;s_letters;baizyl;baizyl:10,!baizyl:2,!baizyl:3,!baizyl:7;baizyl:2|baizyl:3|baizyl:7;orz261ip_blackmail@orz260ar_proving;Раздобудьте любовные письма Байзила: они в комнате его соперницы на Арене Испытаний
+S;side;s_gwiddon;gwiddon;gwiddon:3,!gwiddon:1,!gwiddon:4;gwiddon:1|gwiddon:4;orz260cr_gwiddon@orz260ar_proving;Узнайте у Гвиддона, почему он отказывается сражаться на Испытаниях
+S;side;s_orta;orta;orta:3|orta:12,!orta:4,!orta:5;orta:4|orta:5;orz310cr_orta@orz310ar_shaperate;Вернитесь к Орте в Палату Летописцев
+S;side;s_ortarec;orta;orta:0,!orta:3,!orta:4,!orta:5,!orta:12,@orz530;orta:3|orta:4|orta:5|orta:12;orz530ip_orta_records@orz530ar_ortan_thaig;Записи семьи Орты где-то в тейге Ортан
+S;side;s_thief;thief;thief:1,!thief:5;thief:5;orz260cr_thief_boss@orz260ar_proving;Продолжайте поиски вора: следы ведут на Арену Испытаний
+S;side;s_folio;thief;thief:2,!thief:3,!thief:4;thief:3|thief:4;orz310cr_liteshaper@orz310ar_shaperate;Верните фолиант летописцу в Палату Летописцев
+S;side;s_steward;assembly;assembly:19,!assembly:17,!assembly:20;assembly:17|assembly:20;orz340cr_steward@orz340ar_assembly;Поговорите с распорядителем Совета в Зале Собраний
+S;side;s_rogek;rogek;rogek:8|rogek:9,!rogek:1,!rogek:5,!rogek:12;rogek:1|rogek:5|rogek:12;orz400cr_rogek@orz400ar_slums;Вернитесь к Рогеку в Пыльный город
+S;side;s_ordel;zerlinda;zerlinda:0,!zerlinda:3,!zerlinda:4,!zerlinda:5,!zerlinda:8,!zerlinda:9,!zerlinda:10,!zerlinda:12,!zerlinda:14,!zerlinda:15;zerlinda:3|zerlinda:4|zerlinda:5|zerlinda:8|zerlinda:9|zerlinda:10|zerlinda:12|zerlinda:14|zerlinda:15;orz210cr_ordel@orz210ar_tapsters;Отец Зерлинды в таверне Тапстера. Убедите его принять дочь обратно
+S;side;s_zerlinda;zerlinda;zerlinda:4|zerlinda:8|zerlinda:10|zerlinda:14,!zerlinda:3,!zerlinda:5,!zerlinda:9,!zerlinda:12,!zerlinda:15;zerlinda:3|zerlinda:5|zerlinda:9|zerlinda:12|zerlinda:15;orz400cr_zerlinda@orz400ar_slums;Вернитесь к Зерлинде в Пыльный город
+S;side;s_zburkel;zerlinda;zerlinda:11,!zerlinda:3,!zerlinda:5,!zerlinda:8,!zerlinda:9,!zerlinda:10,!zerlinda:12,!zerlinda:14,!zerlinda:15;zerlinda:3|zerlinda:5|zerlinda:8|zerlinda:9|zerlinda:10|zerlinda:12|zerlinda:14|zerlinda:15;orz200cr_burkel@orz250ar_chantry,orz200cr_burkel@orz200ar_commons;Поговорите о приюте для Зерлинды с братом Беркелом
+S;side;s_drifters;drifters;drifters:0,!drifters:1,@orz510;drifters:1;orz510ip_drifters_cache@orz510ar_caridins_cross;По легенде о Вольных старателях клад спрятан на Перекрёстке Каридина. Ищите его
+S;side;s_legion;legion;legion:0,@orz550;-;orz550ip_legion_alter@orz550ar_dead_trenches;Ищите ключ к Бонаммару в Мёртвых Рвах
+S;side;s_topsider;topsider;topsider:1,!topsider:2,@orz530;topsider:2;orz520ip_topsiders_corpse@orz530ar_ortan_thaig;Меч наверхника собран. Отнесите его к телу наверхника в тейге Ортан
+S;side;s_golem;golem;golem:0|golem:8,!golem:3;golem:3;orz310cr_shaper@orz310ar_shaperate;Отнесите записи о големах Летописцу в Палату Летописцев
+S;side;s_deadcaste;deadcaste;deadcaste:0,!deadcaste:1,@orz550;deadcaste:1;orz550ip_legion_final@orz550ar_dead_trenches;Безымянная могила Касты Мёртвых в Мёртвых Рвах. Ищите её
+S;side;s_keycache;city;city:0,!city:1;city:1;orz340ip_key_cache@orz340ar_assembly;Тайник «Ключа от города» в Зале Собраний. Осмотрите его
+S;side;s_witness2;witness;witness:1,!witness:5,@orz100;witness:5;lite_rogue_false_witness2@orz100ar_mountain_pass;Один из лжесвидетелей, которых вам поручили найти, на горном перевале у ворот Орзаммара
+S;side;s_deaddrop2;pieces;pieces:1,!pieces:9,@orz100;pieces:9;liteip_rogue_deaddrop2@orz100ar_mountain_pass;Один из тайников для мешочков К. на горном перевале у ворот Орзаммара
+S;side;s_massembly;massembly;massembly:0,!massembly:3,@orz530;massembly:3;orz530wp_lt_assembly_altar@orz530ar_ortan_thaig;Останки твари из Тени нужно отнести к алтарю в тейге Ортан
+S;side;s_tornas;deserters;deserters:1,!deserters:8,!deserters:2,!deserters:3,@orz100;deserters:8|deserters:2|deserters:3;lite_fite_deserter2@orz100ar_mountain_pass;Один из дезертиров, которых ищут Блэкстоунские вольные, на горном перевале у ворот Орзаммара. Поговорите с ним

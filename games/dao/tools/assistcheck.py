@@ -51,7 +51,17 @@ def targets(s):
 from gff3 import GFF
 handoff = [l.split(';')[1].lower() for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8')
            if l.startswith('G;')]
-placed = {}
+# A tag placed in no area of the game at all (orz200pt_dagna 0 names the dialogue cir200_greagoir
+# as its tag, 2026-11-30) is a marker the game cannot show: NOWHERE, skipped.
+placed, anywhere = {}, set()
+for f in glob.glob(os.path.join(ROOT, 'work', 'sp', '*.are')):
+    try:
+        top = GFF(open(f, 'rb').read()).struct(0)
+    except Exception:
+        continue
+    for lst in ('CreatureList', 'PlaceableList', 'WaypointList', 'TriggerList'):
+        for o in top.get(lst, []) or []:
+            anywhere.add((o.get('Tag') or '').lower())
 for m in mods:
     for f in glob.glob(os.path.join(ROOT, 'work', 'sp', m + '*.are')):
         area = os.path.basename(f)[:-4].lower()
@@ -87,6 +97,9 @@ for f in sorted(files):
                 where = placed.get(tag, set())
                 ours = any(name.startswith(m) for m in mods)
                 if not (direct or tied):
+                    if tag not in anywhere:
+                        print('NOWHERE %-26s %3d %-22s (placed in no area of the game)' % (name, n, tag))
+                        continue
                     if (where and all(any(w.startswith(h) for h in handoff) for w in where)) or \
                             (not where and any(tag.startswith(h) for h in handoff)):
                         print('HANDOFF %-26s %3d %-22s (%s)' % (name, n, tag, ' '.join(sorted(where)) or 'by its tag'))

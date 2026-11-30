@@ -1309,6 +1309,47 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       ..." and End leads out of the camp into the forest; at the barrier Задания name the hermit or the
       Grand Oak; Новые задания in the camp: the storyteller, the halla keeper, the craftsman, the
       young elf, the worried hunter. Claude reads the log afterwards.
+  - Location guide v7, goal 5 of ЦЕЛИ.txt (2026-11-30, game closed): Orzammar and the Deep Roads up to
+    the Anvil of the Void (module orz: the mountain pass, the Hall of Heroes, the Commons and its
+    houses, the Diamond Quarter, Dust Town, the Carta hideout, the Proving, Aeducan thaig, Caridin's
+    Cross, Ortan thaig, the Dead Trenches, the Anvil).
+    - Built from the game's own markers: tools\marktable.py prints every Plot Assist marker of the
+      plots (flag, tag, the areas it stands in, the flags that switch it off, the journal title). A
+      marker step is open while its flag holds and none of its "off" flags does, done by them; texts
+      follow the journal titles. PITFALL: an "off" flag can come BEFORE the marker's flag (ACCEPTED
+      hides Dulin, RETURN marks him again; BRANKA_FOUND hides Branka, CARIDIN_KILLED marks her
+      again): such flags were taken out of 15 steps by hand (h_proved, h_carta, b_back1, b_carta,
+      b_lorddace*, x_dulin, x_vartag, x_harrow, s_burkel, s_letters, s_orta, s_rogek, s_zburkel,
+      a_branka), and a_help closes on the traps (17).
+    - Main (49 steps): the gate guards, the guard captain, both sides (Dulin / Vartag) and their
+      three tasks each (the Proving; Lord Helmi's and Lady Dace's debts, Lord Dace in Aeducan thaig;
+      Jarvia's Carta: ask in Dust Town, the open house, the finger-bone key, the hidden door, Jarvia;
+      Branka), playing both sides (the _da plots), the Deep Roads area by area (the Deep Roads areas
+      join through the Deep Roads map, not exits: each area has a step to its exit on the way:
+      Caridin's Cross east exit waypoint wmw_caridins_east, the Ortan exit to the Trenches, the
+      Trenches exit to the Anvil), the Anvil (Branka found, the traps, Caridin or Branka), the crown
+      back to the Assembly, the end (orzpt_main 7 / 8).
+    - Side (33): Burkel and the Shaper, Dagna (Janar; the tower's half is c_dagna in the Circle
+      section), Filda and Ruck, the nug, Baizyl and his letters, Gwiddon, Orta and her records, the
+      thief and the folio, the Assembly steward, Rogek (the tower's half c_godwin2), Zerlinda (her
+      father, Burkel), the Drifters' cache, the key to Bonammar, the topsider's sword, the golem
+      records, the Dead Caste grave, A Key to the City, the Crows' witness and dead drops (also the
+      Redcliffe and inn dead drops, added to those sections), Tornas the deserter.
+    - X lines: the gate to the Hall of Heroes (opens with orzpt_main 1) and the Carta door (the key).
+    - assistcheck.py: a marker whose tag stands in no area of the game (orz200pt_dagna 0 names the
+      dialogue cir200_greagoir) is NOWHERE and skipped. P aliases must come before the steps that use
+      them (the C++ loader resolves them line by line): checked for the whole file.
+    - Checks, all passing 2026-11-30 (exit code 0): coverage.py orz (pages 174-189, 192-199, 201-203,
+      205-208, 210-213, 241, 243, 247, 251, 264, 274, 281, 289, 295: 94 mentions); assistcheck.py orz
+      (all markers covered); stagecheck.py orz (49 stage flags with setters); locsim.py orz (33 stages,
+      Harrowmont and Bhelen); reachcheck.py orz (77 targets). The five earlier locations pass again.
+    - HYPOTHESIS: Starrick's flag in Notice of Termination (skipped), the open house holds the key
+      fight (IGN), who stands where after the king is chosen.
+    - Live checks not run (game closed). Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan (when the party reaches the mountain pass): Задания "Идите к воротам Орзаммара
+      и поговорите со стражей"; in the Commons "В Торговых рядах поговорите с начальником стражи",
+      then both sides with their place; on the Deep Roads each area names its exit. Claude reads the
+      log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1506,6 +1547,61 @@ Brecilian Forest (ntb), goal 4:
 - skip ntb barrel: loot (Добыча)
 - skip ntb andraste: Andraste's Grace is a gift flower the scanner lists as loot
 - skip ntb black: black bears are enemies (Враги)
+
+Orzammar and the Deep Roads (orz), goal 5:
+- skip orz dragon: the dragon in the palace is a codex statue or a fight (orz320cr_lt_dragon), never named before
+- skip orz dwarven: furniture and loot (couches, crates, the feast)
+- skip orz head: the spirits at the Anvil (orz540cr_spirit_app_head_*) come with its scenes
+- skip orz genlock: enemies (Враги)
+- skip orz darkspawn: enemies (Враги) or bodies to loot
+- skip orz golem: golems are enemies or Caridin's scene at the Anvil; the golem records are s_golem
+- skip orz dwarf: bodies to loot; the cage at Caridin's Cross is scenery
+- skip orz thug: Jarvia's guards, enemies (Враги)
+- skip orz trap: traps; the scanner and the rogue's skills handle them
+- skip orz stone: stone chairs and dead golems, scenery or loot
+- skip orz stalker: deepstalkers are enemies (Враги)
+- skip orz mage: the apprentice Starrick of Notice of Termination: which of its flags 4-6 is his is not proven, the journal names where he is; the mage escort and the mystic site are scenery or the Mages' Collective board
+- skip orz alpha: enemies (Враги)
+- skip orz stash: Jammer's stash in the Carta hideout has no plot of its own: the scanner lists it (litip_jammer_stash)
+- skip orz jammer: see stash
+- skip orz scholar: an ambient scholar in the Hall of Heroes
+- skip orz book: codex books, found by the scanner
+- skip orz broken: broken chests and crates, loot
+- skip orz paragon: the Paragon statues are codex entries, found by the scanner
+- skip orz broodmother: the boss at the end of the Dead Trenches, never named before
+- skip orz garin: a merchant, listed by the scanner
+- skip orz assassin: Carta assassins, enemies (Враги)
+- skip orz spiders: enemies (Враги)
+- skip orz spirit: the spirits at the Anvil come with its scenes
+- skip orz corrupted: corrupted spiders are enemies (Враги)
+- skip orz metal: the Anvil's trap plates, scenery of a_traps
+- skip orz myaja: Baizyl's rival: her room is where s_letters leads
+- skip orz piotin: a fighter of the Proving, met in its rounds
+- skip orz qunari: enemies in the Carta hideout
+- skip orz barrel: loot or fights
+- skip orz oghren: Branka's husband joins by talking to you in Tapster's tavern and on the way to the Deep Roads; a companion talk, no step
+- skip orz warden: the Grey Warden hunters on the mountain pass attack by themselves
+- skip orz faryn: a merchant on the mountain pass, listed by the scanner
+- skip orz note: codex notes, found by the scanner
+- skip orz blight: a codex entry, found by the scanner
+- skip orz spider: enemies (Враги)
+- skip orz kardol: the Legion of the Dead commander meets you by himself in the Dead Trenches
+- skip orz hall: the Hall of Heroes exits, on the guide's routes
+- skip orz heroes: see hall
+- skip orz nerav: an optional talk in the Commons (she also points to Dulin: z_dulin)
+- skip orz corra: the barmaid of Tapster's, an optional talk
+- skip orz helmi: orz300cr_adal_helmi is ambient; Lord Helmi himself is b_helmi
+- skip orz nevin: an optional talk in Tapster's
+- skip orz legnar: a merchant, listed by the scanner
+- skip orz memories: a codex entry in the Shaperate, found by the scanner
+- skip orz bronto: enemies or tame beasts in the hideout
+- skip orz runner: enemies (Враги)
+- skip orz queen: the spider queen of Ortan thaig, a fight never named before
+- skip orz deserter: the deserter's two thugs come with him (s_tornas leads to Tornas himself)
+- skip orz ahren: an optional talk on the mountain pass
+- skip orz statue: Paragon statues, codex entries
+- skip orz goon: thieves in the palace, enemies
+- skip orz giant: enemies (Враги)
 
 Lothering (lot):
 - skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers
