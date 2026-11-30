@@ -62,6 +62,10 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-30 code review of the branch (high): shared core change in core\src\scan_locguide.cpp:
+  ExitToward goes round locked and inactive exits (V lines of locguide.txt, tools\exitflags.py),
+  an alias given two plots is logged, markers of done steps are listed again. Dragon Age II has no
+  locguide.txt, so it is unaffected; both games build. NOT tested in the game.
 - 2026-11-30 (goal 7 of ЦЕЛИ.txt, game closed): the location guide covers the Landsmeet and the
   final battle (games\dao\NOTEBOOK.md Stages, Location guide v9): Origins' campaign after the
   origin stories is covered end to end, 391 steps in 9 locations. Data and Python tools only. NOT

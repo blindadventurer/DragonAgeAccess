@@ -68,19 +68,34 @@ def in_mod(a):
 mod_areas = sorted({a for a in links if in_mod(a)} | {d for a in links for _, d in links[a] if in_mod(d)})
 all_mod_are = [os.path.splitext(os.path.basename(p))[0] for m in mods for p in glob.glob(os.path.join(ROOT, 'work', 'sp', m + '*.are'))]
 
+# The exits a route goes round when it can, as the guide does (V lines of locguide.txt from
+# tools\exitflags.py; core\src\scan_locguide.cpp ExitToward): 1 locked, 2 inactive.
+avoid = {}
+for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
+    if l.startswith('V;'):
+        f = l.rstrip('\n').split(';')
+        avoid[(f[1].lower(), f[2].lower())] = 2 if f[3] == 'inactive' else 1
+
+
 def route(src, dst):
-    prev = {src: None}
-    q = collections.deque([src])
-    while q:
-        a = q.popleft()
-        if a == dst:
+    """The guide's route: first one with only usable exits, then with locked ones, then any."""
+    for allow in (0, 1, 2):
+        prev = {src: None}
+        q = collections.deque([src])
+        while q:
+            a = q.popleft()
+            if a == dst:
+                break
+            for ex, d in links.get(a, []):
+                if avoid.get((a, ex), 0) > allow:
+                    continue
+                if dst.endswith('_night') and d + '_night' == dst:
+                    d = dst  # the day area's exits lead to its night variant at night (see reach)
+                if d not in prev:
+                    prev[d] = (a, ex)
+                    q.append(d)
+        if dst in prev:
             break
-        for ex, d in links.get(a, []):
-            if dst.endswith('_night') and d + '_night' == dst:
-                d = dst  # the day area's exits lead to its night variant at night (see reach)
-            if d not in prev:
-                prev[d] = (a, ex)
-                q.append(d)
     if dst not in prev:
         return None
     path, cur = [], dst

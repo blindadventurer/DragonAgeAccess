@@ -168,9 +168,9 @@ T;cli;the courtyard;cli150ar_redcliffe_castle;;k_yard
 T;cli;the castle;cli300ar_redcliffe_castle;;k_eamon
 T;cli;Riordan waits;cli300ar_redcliffe_castle;cli:1;k_riordan
 T;cli;the night;cli310ar_redcliffe_castle_2;cli:4;k_rest
-T;cli;Morrigan's offer;cli310ar_redcliffe_castle_2;ritual:1,ritual:3;k_alistair
-T;cli;Alistair agrees;cli310ar_redcliffe_castle_2;ritual:7;k_morrigan
-T;cli;the city gates;cli400ar_city_gates;ritual:2,cli:3;k_gates
+T;cli;Morrigan's offer;cli310ar_redcliffe_castle_2;mritual:1,mritual:3;k_alistair
+T;cli;Alistair agrees;cli310ar_redcliffe_castle_2;mritual:7;k_morrigan
+T;cli;the city gates;cli400ar_city_gates;mritual:2,cli:3;k_gates
 T;cli;the gates secured;cli400ar_city_gates;cli:23;k_riordan2
 T;cli;the march;cli400ar_city_gates;cli:5;k_march
 T;cli;the market;cli700ar_markets;gmk:0;k_market

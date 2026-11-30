@@ -37,6 +37,9 @@ struct LocGuide {
     std::unordered_map<std::wstring, std::wstring> names;  // module -> its name ("Редклиф")
     std::vector<LocStep> steps;
     std::vector<std::wstring> handoff;  // G lines: area prefixes another guide leads ("cir3": the Fade guide)
+    // V lines (tools\exitflags.py): "area|exit tag" -> 1 locked, 2 inactive in the .are; a route
+    // goes round them when it can (code review 2026-11-30).
+    std::unordered_map<std::wstring, int> avoid;
 } g_loc;
 
 std::wstring g_locMain;     // ids of the open main steps at the last tick ("" none yet)
@@ -90,7 +93,12 @@ void LoadLoc() {
             g_loc.modules.push_back(module);
             if (f.size() > 2) g_loc.names[module] = f[2];
         } else if (f[0] == L"P" && f.size() >= 3) {
-            alias[Lower(f[1])] = Lower(f[2]);
+            std::wstring k = Lower(f[1]), v = Lower(f[2]);
+            auto it = alias.find(k);
+            if (it != alias.end() && it->second != v) bad += L" alias " + k + L" redefined";
+            alias[k] = v;
+        } else if (f[0] == L"V" && f.size() >= 4) {
+            g_loc.avoid[Lower(f[1]) + L"|" + Lower(f[2])] = f[3] == L"inactive" ? 2 : 1;
         } else if (f[0] == L"G" && f.size() >= 2 && !f[1].empty()) {
             g_loc.handoff.push_back(Lower(f[1]));  // the Circle Tower's Fade: the Fade guide (2026-11-30)
         } else if (f[0] == L"S" && f.size() >= 8) {
@@ -153,35 +161,58 @@ bool InJournalOpen(const std::wstring& plot) {
 }
 
 // The exit here on the shortest way (the index's exits) to `area`, or to an area whose resref
-// shares the first six letters of `tag` when no area is given.
+// shares the first six letters of `tag` when no area is given. A way round locked and
+// inactive exits comes first (code review 2026-11-30: from Dust Town the first route found to
+// Janar's shop went through the locked Carta door): first only usable exits, then locked ones
+// too, then any. An exit of this area is judged by its entry now (missing = not active yet,
+// HasAct 3 = locked), a farther one by the V lines of locguide.txt (tools\exitflags.py).
 const Entry* ExitToward(const Player& p, const std::vector<Entry>& all, const std::wstring& area,
                         const std::wstring& tag) {
+    LoadLoc();
     if (g_guideArea.empty()) return nullptr;
     auto goal = [&](const std::wstring& a) {
         if (!area.empty()) return a == area;
         return tag.size() >= 6 && a.compare(0, 6, tag, 0, 6) == 0;
     };
     if (goal(g_guideArea)) return nullptr;  // that area is here: the target is not loaded
-    std::unordered_map<std::wstring, std::wstring> first{{g_guideArea, L""}};
-    std::vector<std::wstring> queue{g_guideArea};
-    for (size_t i = 0; i < queue.size() && i < 400; ++i) {
-        auto it = g_guide.links.find(queue[i]);
-        if (it == g_guide.links.end()) continue;
-        for (auto& l : it->second) {
-            if (first.count(l.second)) continue;
-            std::wstring ex = i == 0 ? l.first : first[queue[i]];
-            first[l.second] = ex;
-            if (goal(l.second)) {
-                const Entry* best = nullptr;
-                for (const Entry& e : all)
-                    // A locked door is an "object", not an "exit", but it is still the way in
-                    // (2026-11-30: the smithy door arl100ip_door_owen while Owen is shut in).
-                    if ((e.kind == L"exit" || e.kind == L"object") && Lower(e.tag) == ex && !OtherRoom(p, e) &&
-                        (!best || Dist(p, e) < Dist(p, *best)))
-                        best = &e;
-                return best;
+    auto entryHere = [&](const std::wstring& ex) {
+        const Entry* best = nullptr;
+        for (const Entry& e : all)
+            // A locked door is an "object", not an "exit", but it is still the way in
+            // (2026-11-30: the smithy door arl100ip_door_owen while Owen is shut in).
+            if ((e.kind == L"exit" || e.kind == L"object") && Lower(e.tag) == ex && !OtherRoom(p, e) &&
+                (!best || Dist(p, e) < Dist(p, *best)))
+                best = &e;
+        return best;
+    };
+    // 0 usable, 1 locked, 2 not there (inactive).
+    auto cost = [&](const std::wstring& from, const std::wstring& ex, bool here) {
+        if (here) {
+            const Entry* e = entryHere(ex);
+            return !e ? 2 : HasAct(*e, 3) ? 1 : 0;
+        }
+        auto it = g_loc.avoid.find(from + L"|" + ex);
+        return it == g_loc.avoid.end() ? 0 : it->second;
+    };
+    for (int allow = 0; allow <= 2; ++allow) {
+        std::unordered_map<std::wstring, std::wstring> first{{g_guideArea, L""}};
+        std::vector<std::wstring> queue{g_guideArea};
+        bool reached = false;
+        for (size_t i = 0; i < queue.size() && i < 400 && !reached; ++i) {
+            auto it = g_guide.links.find(queue[i]);
+            if (it == g_guide.links.end()) continue;
+            for (auto& l : it->second) {
+                if (first.count(l.second)) continue;
+                if (cost(queue[i], l.first, i == 0) > allow) continue;
+                std::wstring ex = i == 0 ? l.first : first[queue[i]];
+                first[l.second] = ex;
+                if (goal(l.second)) {
+                    if (const Entry* best = entryHere(ex)) return best;
+                    reached = true;  // the way's first exit is not here: try a looser pass
+                    break;
+                }
+                queue.push_back(l.second);
             }
-            queue.push_back(l.second);
         }
     }
     return nullptr;
@@ -376,14 +407,17 @@ std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, b
                 for (const std::wstring& m : g_loc.modules)
                     if (a.compare(0, m.size(), m) == 0) ours = true;
             if (!ours) continue;  // another location's quest
-            // A target of a step that is closed now (another room, another stage): the guide
+            // A target of a step that is not open yet (another room, a later stage): the guide
             // decides when it leads there. The journal's raw areas may name a room the person
             // reaches only later (Valena in the smithy), so its door would lead the wrong way.
+            // A step already done does not count (code review 2026-11-30): a marker still on
+            // its target is a gap in the guide and is listed, like any other.
             bool later = false;
             if (!covered)
                 for (const LocStep& s : g_loc.steps)
-                    for (const LocTarget& tg : s.targets)
-                        if (tg.tag == g.tag) later = true;
+                    if (!AllHold(s.need))
+                        for (const LocTarget& tg : s.targets)
+                            if (tg.tag == g.tag) later = true;
             mlog += L" dest:" + g.tag + (covered ? L"=step" : later ? L"=later" : L"=extra");
             if (covered || later) continue;
             const Entry* door = nullptr;

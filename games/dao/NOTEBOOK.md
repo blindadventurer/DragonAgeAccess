@@ -1410,6 +1410,25 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       Redcliffe village "Поговорите с жителем деревни у моста"; in the castle Riordan, the room; at the
       city gates Riordan; in each Denerim district its own line; on the fort's roof the ballistae.
       Claude reads the log afterwards.
+  - Code review fixes, 2026-11-30 (/code-review high on the branch, game closed):
+    - Routes go round locked and inactive exits: the first route found could go through a locked door
+      while an open one existed (from Dust Town to Janar's shop through the Carta door). New
+      tools\exitflags.py writes "V;<area>;<exit tag>;locked|inactive" lines (24 now) into a generated
+      block at the top of locguide.txt from the .are files (Active, InitialState, KeyRequired);
+      scan_locguide.cpp ExitToward tries a route with only usable exits, then with locked ones, then
+      any; an exit of the party's own area is judged by its entry now (missing = not active, HasAct 3
+      = locked). reachcheck.py route() does the same from the V lines. Rerun exitflags.py after
+      adding a location. X lines still needed: Owen's door, Ostagar's Wilds gate, the Hall of Heroes
+      gate, the Carta door (the only way into the hideout), the hospice doors (both locked in the
+      .are: which opens is HYPOTHESIS), Howe's front door.
+    - One alias for two plots: "ritual" was the Brecilian elven ritual and Morrigan's ritual; the
+      game's loader resolves aliases line by line but the Python tools and the dev "locsim" keep one
+      map, so they judged the Brecilian steps on the wrong plot. Morrigan's is "mritual" now;
+      locsim.load_guide and assistcheck.py stop on an alias redefined with another plot, the game's
+      loader logs it among the bad tokens.
+    - The journal's markers: a destination is hidden as "later" only while a step for it is not open
+      yet; one whose step is already done is listed again (a gap in the guide).
+    - All nine locations pass every check again; built and installed with the game closed.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -2940,6 +2959,9 @@ HYPOTHESIS until seen in a log or a video. Area codes are .are names.
   spot, Circle Tower Fade first).
 
 ## Pitfalls
+
+- Location guide routes: the shortest route by the index's exits may cross a locked or story-inactive door; ExitToward and reachcheck.py now go round the exits in the V lines (tools\exitflags.py), so rerun exitflags.py whenever a location is added (2026-11-30 review).
+- locguide.txt aliases are one map for the Python tools: never give one alias two plots (the tools now stop on it).
 
 What went wrong and how to avoid it.
 

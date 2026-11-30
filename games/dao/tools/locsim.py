@@ -18,6 +18,10 @@ def load_guide():
             module = l.split(';')[1].lower()
         if l.startswith('P;'):
             _, a, r = l.split(';')[:3]
+            # The game's loader resolves an alias line by line, these tools once for the file:
+            # one alias for two plots would make them judge another plot (code review 2026-11-30).
+            if alias.get(a, r) != r:
+                sys.exit('locguide.txt: alias %s is %s and again %s' % (a, alias[a], r))
             alias[a] = r
         if l.startswith('S;'):
             steps.append(l.split(';')[:8] + [module])

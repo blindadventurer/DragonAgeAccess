@@ -17,6 +17,8 @@ for line in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
     line = line.rstrip('\n')
     if line.startswith('P;'):
         _, a, r = line.split(';')[:3]
+        if alias.get(a, r) != r:  # see locsim.load_guide
+            sys.exit('locguide.txt: alias %s is %s and again %s' % (a, alias[a], r))
         alias[a] = r
     elif line.startswith('S;'):
         steps.append(line.split(';'))
