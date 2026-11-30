@@ -47,8 +47,11 @@ for line in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
             if t and t != '-':
                 targets.add(t.split('@')[0].lower())
 covered_words = set()
+cur_mod = ''
 for line in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
-    if line.startswith('S;'):
+    if line.startswith('M;'):
+        cur_mod = line.split(';')[1].lower()
+    if line.startswith('S;') and cur_mod == module:
         for t in line.rstrip('\n').split(';')[6].split(','):
             if not t or t == '-':
                 continue

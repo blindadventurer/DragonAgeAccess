@@ -17,7 +17,8 @@
 #   Main steps are always in Задания; a side step is in Задания when its plot is in the journal,
 #   else in Новые задания.
 #   X;<door tag>;<how>   a door the .are keeps locked that the steps still lead through, and why
-#     that is fine (toolseachcheck.py accepts it).
+#     that is fine (tools
+eachcheck.py accepts it).
 #   A;<plot>:<flag>;<step id>;<why>   a game marker (Plot Assist) switched on by that flag belongs to
 #     that step, which needs another flag set at the same moment (toolsssistcheck.py accepts it).
 
@@ -106,3 +107,104 @@ S;main;landsmeet;eamon;eamon:1;eamon:6;arl230cr_eamon@arl220ar_castle_main_floor
 
 S;side;valena2;valena;valena:1|valena:2,!@arl2;valena:4|valena:5;arl120cr_owen@arl120ar_blacksmith,arl210cr_valena@arl120ar_blacksmith;Валена вернулась в деревню. Зайдите к Оуэну в кузницу
 S;side;valena3;valena;valena:10,!@arl2;valena:3|valena:7|valena:4;arl120cr_owen@arl120ar_blacksmith;Расскажите Оуэну в кузнице о судьбе Валены
+
+# ==== Ostagar: the king's camp, the Korcari Wilds, Flemeth's hut, the Tower of Ishal (module pre, goal 2).
+# Facts: tools\plotinfo.py on plt_pre*.plo and plt_lite_kor_*.plo (flags, journal, Plot Assist,
+# setters); tags from tools\aredump.py on pre*.are; the order from the IGN walkthrough 053-074.
+M;pre;Остагар
+
+X;pre100ip_to_wilds;the guard opens the gate once Duncan has sent you (cache 1 WILDS_GATE_OPEN, pre100_soldier_wilds_gate); o_wilds says so, o_flower says when
+A;mabari:14;o_mabari0;the kennel master is marked until you speak to him: the step that leads to him while you have not
+A;cache:7;o_escort;Morrigan waits to lead you out once Flemeth has given the treaties (morrigan_main sets 7 and 3)
+
+P;wardens;pre100pt_find_wardens
+P;blood;pre100pt_darkspn_blood
+P;cache;pre100pt_the_cache
+P;generic;pre100pt_generic
+P;beacon;pre100pt_light_beacon
+P;ga;prept_generic_actions
+P;mabari;pre100pt_mabari
+P;prisoner;pre100pt_prisoner
+P;jogby;lite_kor_jogby
+P;trail;lite_kor_trailsigns
+P;ash;lite_kor_ash
+
+# ---- The camp by day: Alistair, then Duncan sends the recruits to the Wilds.
+S;main;o_alistair;wardens;wardens:0,!wardens:2,!wardens:1;wardens:2|wardens:1;gen00fl_alistair@pre100ar_kings_camp;Найдите Серого Стража Алистера в лагере
+S;main;o_duncan1;wardens;wardens:2,!wardens:1;wardens:1;pre100cr_duncan@pre100ar_kings_camp;Вернитесь к Дункану, он у костра Серых Стражей
+S;main;o_wilds;blood;blood:0|cache:0,!blood:2,@pre100;blood:2;pre100ip_to_wilds@pre100ar_kings_camp,pre100cr_soldier_wilds_gate@pre100ar_kings_camp;Идите в Дикие земли Коркари. Ворота туда на западе лагеря, стражник у них теперь пропустит
+# ---- The Wilds: the blood and the treaties; the hut.
+S;main;o_vials;blood;blood:0,!blood:1,!blood:2,@pre200;blood:1|blood:2;-;Соберите три склянки крови порождений тьмы: её можно взять с убитых порождений тьмы. Враги: клавиши ] и [
+S;main;o_cache;cache;cache:0,!cache:8,!cache:3,@pre200;cache:8|cache:3;pre200ip_wardens_cache@pre200ar_korcari_wilds;Найдите тайник Серых Стражей с договорами в руинах Диких земель
+S;main;o_hut;cache;cache:8,!cache:3,!beacon:2,@pre21;cache:3;pre210cr_flemeth@pre210ar_flemeths_hut_ext;Поговорите с хозяйкой хижины
+S;main;o_escort;cache;cache:3,!blood:2,!beacon:2,@pre21;ga:19|blood:2;gen00fl_morrigan@pre210ar_flemeths_hut_ext;Договоры у вас. Поговорите с Морриган, она выведет вас из Диких земель
+S;main;o_duncan2;blood;blood:1,cache:3,!blood:2,!@pre21;blood:2;pre100cr_duncan@pre100ar_kings_camp;Кровь и договоры у вас. Вернитесь к Дункану в лагерь
+# ---- The night: the meeting, the tower.
+S;main;o_meeting;generic;generic:0,!generic:2;generic:2|generic:1;pre100wp_meeting_player@pre100ar_kings_camp_night;Дункан ждёт вас на общем собрании. Идите к месту собрания
+S;main;o_tower;beacon;beacon:1,!beacon:2,@pre100;beacon:2;pre100wp_from_tower@pre100ar_kings_camp_night,pre100ip_to_tower@pre100ar_kings_camp_night;Идите к Башне Ишала и зажгите сигнальный огонь на её вершине. Вход в башню в восточной части лагеря
+S;main;o_beacon;beacon;beacon:1,!beacon:2,@pre4;beacon:2;pre440p_beacon@pre440ar_tower_level_4;Поднимитесь на вершину Башни Ишала и зажгите сигнальный огонь
+# ---- After the tower: the hut again.
+S;main;o_saved1;beacon;beacon:2,@pre211;ga:15|generic:3;pre211ip_to_wilds@pre211ar_flemeths_hut_int;Вы очнулись в хижине. Выйдите наружу
+S;main;o_saved2;beacon;beacon:2,!generic:3,@pre210;generic:3;pre210cr_flemeth@pre210ar_flemeths_hut_ext;Поговорите с хозяйкой хижины снаружи
+S;main;o_leave;generic;generic:3,!generic:6,@pre21;generic:6;-;Ваш путь лежит дальше. Отправляйтесь по карте мира, задания в журнале подскажут куда
+
+# ---- Side: the kennel master's mabari, the hungry prisoner.
+S;side;o_mabari0;mabari;wardens:0,!mabari:0,!mabari:3,!mabari:6,!mabari:1,!mabari:4,!mabari:5,!mabari:9,!mabari:15;mabari:0|mabari:3|mabari:6|mabari:1|mabari:9;pre100cr_vet@pre100ar_kings_camp;У псарни в лагере стоит псарь. С ним можно поговорить
+S;side;o_muzzle;mabari;mabari:6,!mabari:13,!mabari:2,!mabari:4,!mabari:5,!mabari:15;mabari:13|mabari:2|mabari:4|mabari:5|mabari:15;pre100cr_dog@pre100ar_kings_camp;Войдите в загон к больному мабари и наденьте на него намордник
+S;side;o_flower;mabari;mabari:3,!mabari:7,!mabari:4,!mabari:15;mabari:7|mabari:4|mabari:15;pre200ip_flower_autoloot@pre200ar_korcari_wilds;Сорвите в Диких землях Коркари необычный цветок для псаря. Ворота в Дикие земли откроют, когда Дункан пошлёт вас туда
+S;side;o_flower2;mabari;mabari:7|mabari:8,!mabari:4,!mabari:9,!mabari:15;mabari:4|mabari:9|mabari:15;pre100cr_vet@pre100ar_kings_camp;Отнесите необычный цветок псарю в лагерь
+S;side;o_prisoner0;prisoner;wardens:0,!prisoner:0,!prisoner:9,!prisoner:1,!prisoner:8;prisoner:0|prisoner:9|prisoner:1|prisoner:8;pre100cr_prisoner@pre100ar_kings_camp;В лагере в клетке сидит пленник. С ним можно поговорить
+S;side;o_food;prisoner;prisoner:0|prisoner:9,!prisoner:7,!prisoner:12,!prisoner:5,!prisoner:1,!prisoner:8;prisoner:7|prisoner:12|prisoner:5|prisoner:1|prisoner:8;pre100cr_guard@pre100ar_kings_camp;Пленник просит поесть. У стражника у клетки есть еда, поговорите с ним
+S;side;o_food2;prisoner;prisoner:7,!prisoner:12,!prisoner:5,!prisoner:1,!prisoner:8;prisoner:12|prisoner:5|prisoner:1|prisoner:8;pre100cr_prisoner@pre100ar_kings_camp;Отдайте пленнику еду стражника
+S;side;o_chest;prisoner;prisoner:5,!prisoner:2;prisoner:2;pre100ip_wizards_chest@pre100ar_kings_camp;У вас ключ пленника. Он открывает сундук у шатров магов
+# ---- Side in the Wilds: Rigby's sack (Jetta's quest, see Redcliffe), the Chasind signs, the ashes.
+S;side;o_lastwill;lastwill;lastwill:0|jogby:0,!lastwill:2,!lastwill:3,!jogby:1,@pre200;lastwill:2|lastwill:3|jogby:1;litip_kor_will_cache@pre200ar_korcari_wilds;Найдите мешочек Ригби в Диких землях: в записке сказано, где он спрятан
+S;side;o_trail;trail;trail:7,!trail:8,@pre200;trail:8;mnpre200_trail_cache@pre200ar_korcari_wilds,litip_kor_trail_cache@pre200ar_korcari_wilds;Путевые знаки хасиндов указали на старый тайник. Найдите его
+S;side;o_ash;ash;ash:2,!ash:0,!ash:3,!ash:1,@pre200;ash:0|ash:3|ash:1;litip_kor_ash_rubble@pre200ar_korcari_wilds;У вас мешочек с прахом. Рассыпьте его над грудой камней в Диких землях
+S;side;o_jogby;jogby;@pre200,!jogby:0,!jogby:1,!jogby:2;jogby:0|jogby:1|jogby:2;litcr_kor_jogby@pre200ar_korcari_wilds;В мелкой воде у входа в Дикие земли лежит тело. Осмотрите его
+S;side;o_rigby;lastwill;@pre200,!lastwill:0,!lastwill:2,!lastwill:3,!lastwill:5;lastwill:0|lastwill:2|lastwill:3|lastwill:5;litcr_kor_rigby@pre200ar_korcari_wilds;В Диких землях у дороги лежит тело погибшего. Обыщите его
+
+# ==== Lothering (module lot, goal 2). Facts: tools\plotinfo.py on plt_lot*.plo; tags from lot*.are;
+# the order from the IGN walkthrough 075-083 and the side quest pages.
+M;lot;Лотеринг
+
+A;herb:259;l_herb1;259 HAVE_POULTICES is a defined flag (computed, never stored): l_herb1 leads to Miriam for the whole quest
+A;poison:3;l_poison1;3 HAVE_POISONS comes from the item script while the quest is open: l_poison1 leads to Barlin for the whole quest
+A;poison:259;l_poison1;259 PC_HAS_POISON is a defined flag: l_poison1 leads to Barlin
+A;traps:2;l_traps1;2 HAVE_TRAPS comes from the item script while the quest is open: l_traps1 leads to Allison
+
+P;soldiers;lot120pt_soldiers
+P;sten;lot100pt_sten
+P;chanter;lot100pt_chanter
+P;bears;lot100pt_bears
+P;bandits2;lot100pt_bandits2
+P;keepsake;lot100pt_last_keepsake
+P;herb;lot100pt_herbalism101
+P;poison;lot100pt_poison101
+P;traps;lot100pt_traps101
+P;donall;lot110pt_ser_donall
+P;blackstone;lite_fite_blackstone
+
+S;main;l_tavern;soldiers;!soldiers:0,!soldiers:2,!soldiers:3,!soldiers:4,!soldiers:7;soldiers:0|soldiers:2|soldiers:3|soldiers:4|soldiers:7;lot120cr_commander@lot120ar_danes_refuge;Загляните в таверну Лотеринга
+S;main;l_onward;soldiers;soldiers:0|soldiers:2|soldiers:3|soldiers:4|soldiers:7;-;-;Дела в Лотеринге по желанию. Дальше путь лежит по карте мира, задания в журнале подскажут куда
+
+S;side;l_sten0;sten;!sten:2,!sten:0;sten:2|sten:0;lot100ip_stens_cage@lot100ar_lothering;У дороги в деревне стоит клетка с пленником. С ним можно поговорить
+S;side;l_sten1;sten;sten:6,!sten:7,!sten:9,!sten:11,!sten:14,!sten:0;sten:7|sten:9|sten:11|sten:14|sten:0;lot110cr_grand_cleric@lot110ar_chantry;Поговорите с преподобной матерью в церкви о пленнике в клетке
+S;side;l_sten2;sten;sten:7|sten:9,!sten:1,!sten:13,!sten:0;sten:1|sten:13|sten:0;lot100ip_stens_cage@lot100ar_lothering;У вас ключ от клетки Стэна. Откройте её
+S;side;l_sten3;sten;sten:1|sten:13,!sten:0;sten:0;gen00fl_sten@lot100ar_lothering;Клетка открыта. Поговорите со Стэном
+S;side;l_board;chanter;!chanter:7;chanter:7|bears:2|bandits2:0|keepsake:0;lot100ip_chantry_board@lot100ar_lothering;У церкви висит доска певчего с объявлениями. Прочтите их
+S;side;l_bears;bears;bears:2,!bears:4,!bears:0;bears:4|bears:0;mn_bears_attack@lot100ar_lothering;Перебейте заражённых медведей к северу от Лотеринга. Враги: клавиши ] и [
+S;side;l_bears2;bears;bears:4,!bears:0;bears:0;lot100cr_chanter@lot100ar_lothering;Медведи перебиты. Вернитесь к певчему у доски
+S;side;l_bandits2;bandits2;bandits2:0,!bandits2:3,!bandits2:4;bandits2:3|bandits2:4;mn_bandits_2_1@lot100ar_lothering,mn_bandits_2_2@lot100ar_lothering,mn_bandits_2_3@lot100ar_lothering;Разбойничьи шайки к северу от Лотеринга отмечены на карте. Враги: клавиши ] и [
+S;side;l_bandits3;bandits2;bandits2:3,!bandits2:4;bandits2:4;lot100cr_chanter@lot100ar_lothering;Шайки разбиты. Вернитесь к певчему у доски
+S;side;l_keepsake;keepsake;keepsake:0,!keepsake:1,!keepsake:2;keepsake:1|keepsake:2;lot100ip_sarha_corpse@lot100ar_lothering,lot100cr_sarha@lot100ar_lothering;Найдите мать сироты: её видели за пределами деревни
+S;side;l_keepsake2;keepsake;keepsake:1,!keepsake:2;keepsake:2;lot100cr_chanter@lot100ar_lothering;Отнесите вещи Сархи певчему у доски
+S;side;l_herb0;herb;!herb:0,!herb:4,!herb:1;herb:0|herb:4|herb:1;wrd110cr_miriam@lot100ar_lothering;Среди беженцев есть старейшина. С ней можно поговорить
+S;side;l_herb1;herb;herb:0,!herb:2,!herb:5,!herb:6;herb:2|herb:5|herb:6;wrd110cr_miriam@lot100ar_lothering;Изготовьте целебные припарки и отдайте их старейшине Мириам
+S;side;l_poison0;poison;!poison:0,!poison:1;poison:0|poison:1;wrd110cr_barlin@lot120ar_danes_refuge;В таверне сидит фермер. С ним можно поговорить
+S;side;l_poison1;poison;poison:0,!poison:2;poison:2;wrd110cr_barlin@lot120ar_danes_refuge;Изготовьте яд для фермера Барлина и отдайте ему, он в таверне
+S;side;l_traps0;traps;!traps:0,!traps:1,!traps:6;traps:0|traps:1|traps:6;wrd110cr_allison@lot100ar_lothering;Среди беженцев есть женщина, которой нужна помощь. С ней можно поговорить
+S;side;l_traps1;traps;traps:0,!traps:3,!traps:4,!traps:5,!traps:7;traps:3|traps:4|traps:5|traps:7;wrd110cr_allison@lot100ar_lothering;Изготовьте ловушки и отдайте их Аллисон
+S;side;l_donall;donall;donall:6,!donall:2;donall:2;lot110cr_ser_donall@lot110ar_chantry;Отдайте медальон погибшего храмовника сэру Доналлу в церкви
+S;side;l_blackstone;blackstone;!blackstone:0,!blackstone:1;blackstone:0|blackstone:1;lite_fite_blackstone@lot120ar_danes_refuge;В таверне сидит связной Блэкстоунских вольных. С ним можно поговорить
+S;side;l_patter;conscripts;conscripts:0,!conscripts:4,!conscripts:8,!conscripts:2,!conscripts:7;conscripts:4|conscripts:8|conscripts:1|conscripts:2;lite_conscripts_patter@lot110ar_chantry;Отнесите письмо о призыве Паттеру Гритчу, он в церкви Лотеринга

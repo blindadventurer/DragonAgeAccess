@@ -27,3 +27,22 @@ T;arl;urn quest;arl220ar_castle_main_floor;eamon:3;urn
 T;arl;urn found;arl220ar_castle_main_floor;eamon:12;cure
 T;arl;cured;arl220ar_castle_main_floor;eamon:1;landsmeet
 T;arl;landsmeet;arl220ar_castle_main_floor;eamon:6;
+T;pre;arrival;pre100ar_kings_camp;wardens:0;o_alistair
+T;pre;found Alistair;pre100ar_kings_camp;wardens:2;o_duncan1
+T;pre;sent to the Wilds;pre100ar_kings_camp;wardens:1,blood:0,cache:0;o_wilds
+T;pre;in the Wilds;pre200ar_korcari_wilds;;o_vials o_cache
+T;pre;vials found;pre200ar_korcari_wilds;blood:1;o_cache
+T;pre;cache opened;pre210ar_flemeths_hut_ext;cache:8;o_hut
+T;pre;treaties given;pre210ar_flemeths_hut_ext;cache:3;o_escort
+T;pre;out of the hut;pre200ar_korcari_wilds;ga:19;o_duncan2
+T;pre;after the Joining;pre100ar_kings_camp_night;blood:2,generic:0;o_meeting
+T;pre;after the meeting;pre100ar_kings_camp_night;generic:2,beacon:1;o_tower
+T;pre;in the tower;pre410ar_tower_level_1;;o_beacon
+T;pre;tower top;pre440ar_tower_level_4;;o_beacon
+T;pre;rescued;pre211ar_flemeths_hut_int;beacon:2;o_saved1
+T;pre;outside the hut;pre210ar_flemeths_hut_ext;ga:15;o_saved2
+T;pre;told to go;pre210ar_flemeths_hut_ext;generic:3;o_leave
+T;pre;left;pre210ar_flemeths_hut_ext;generic:6;
+T;lot;arrival;lot100ar_lothering;;l_tavern
+T;lot;in the tavern;lot120ar_danes_refuge;;l_tavern
+T;lot;soldiers dealt with;lot120ar_danes_refuge;soldiers:3;l_onward

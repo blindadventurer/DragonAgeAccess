@@ -76,6 +76,8 @@ def route(src, dst):
         if a == dst:
             break
         for ex, d in links.get(a, []):
+            if dst.endswith('_night') and d + '_night' == dst:
+                d = dst  # the day area's exits lead to its night variant at night (see reach)
             if d not in prev:
                 prev[d] = (a, ex)
                 q.append(d)
@@ -88,7 +90,45 @@ def route(src, dst):
         cur = a
     return list(reversed(path))
 
+def reach(src):
+    # At night (pre100ar_kings_camp_night) the index's exits to the day area (pre100ar_kings_camp)
+    # lead to the night variant: the game swaps the area by the story, the .are links stay.
+    night = src.endswith('_night')
+    seen, q = {src}, collections.deque([src])
+    while q:
+        a = q.popleft()
+        for _, d in links.get(a, []):
+            if night and d + '_night' in all_areas:
+                d = d + '_night'
+            if d not in seen:
+                seen.add(d)
+                q.append(d)
+    return seen
+
+stages = locsim.load_stages(mods)
+all_areas = set(links) | {d for a in links for _, d in links[a]}
+
+
 def origins(s):
+    """Where the party can stand while the step is open: for a main step every area it opens in at
+    a story stage (data/locstages.txt) and every area walkable from there by the index's exits;
+    for a side step every area walkable from its target's area and back."""
+    out = set()
+    if s[1] == 'main':
+        flags, mod = set(), None
+        for m, name, area, fl, want in stages:
+            if m != mod:
+                flags, mod = set(), m
+            for x in fl:
+                p, f = x.split(':')
+                flags.add((alias.get(p, p), int(f)))
+            if m == s[8] and s[2] in locsim.opens(steps, alias, flags, area, m):
+                out |= reach(area)
+    if not out:
+        for t in s[6].split(','):
+            if '@' in t:
+                a = t.split('@')[1].lower()
+                out |= {o for o in reach(a) if a in reach(o)}
     pos, neg = [], []
     for tok in s[4].split(','):
         alts = tok.split('|')
@@ -96,8 +136,8 @@ def origins(s):
             pos.append(alts[0][1:])
         if len(alts) == 1 and alts[0].startswith('!@'):
             neg.append(alts[0][2:])
-    out = [a for a in mod_areas if (not pos or any(a.startswith(p) for p in pos)) and not any(a.startswith(n) for n in neg)]
-    return out
+    return sorted(a for a in out if (not pos or any(a.startswith(p) for p in pos)) and
+                  not any(a.startswith(n) for n in neg))
 
 bad = checked = 0
 def fail(msg):
@@ -109,8 +149,7 @@ for s in steps:
     tg = [t for t in s[6].split(',') if t and t != '-']
     if not tg or not any(in_mod(t.split('@')[1]) if '@' in t else True for t in tg):
         continue
-    mod_step = any((t.split('@')[1] if '@' in t else '').startswith(tuple(mods)) for t in tg) or \
-        any(m in s[4] for m in mods)
+    mod_step = s[8] in mods  # the step's location (its M line)
     if not mod_step:
         continue
     for t in tg:

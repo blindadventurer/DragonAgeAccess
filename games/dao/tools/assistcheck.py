@@ -12,7 +12,7 @@ from gff4 import G4
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 mods = [m.lower() for m in sys.argv[1:]] or ['arl']
-alias, steps, ties, gmods = {}, [], {}, set()
+alias, steps, ties, gmods, raw_ties = {}, [], {}, set(), []
 for line in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
     line = line.rstrip('\n')
     if line.startswith('P;'):
@@ -21,9 +21,11 @@ for line in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
     elif line.startswith('S;'):
         steps.append(line.split(';'))
     elif line.startswith('A;'):
-        f = line.split(';')
-        p, fl = f[1].split(':')
-        ties.setdefault((alias.get(p, p), int(fl)), set()).add(f[2])
+        raw_ties.append(line.split(';'))
+
+for f in raw_ties:  # aliases may come after the A line
+    p, fl = f[1].split(':')
+    ties.setdefault((alias.get(p, p), int(fl)), set()).add(f[2])
 
 
 def toks(s):

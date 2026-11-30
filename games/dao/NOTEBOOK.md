@@ -1197,6 +1197,37 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       the journal) list the chest "на втором этаже дома Кайтлин", End walks through the house door
       and up the stairs; with Rigby's cache from the Korcari Wilds Jetta is listed in the chantry.
       Claude reads the log ("locguide in ...", "locguide markers in ...") afterwards.
+  - Location guide v4, goal 2 of ЦЕЛИ.txt (2026-11-30, game closed): several locations in one file.
+    - locguide.txt: an M line starts a location's section, its steps belong to it (LocStep.module;
+      scan_locguide.cpp CurModule / Here: Задания, Новые задания and the "Шаг выполнен" news use
+      only the steps of the location the party is in; the lead names that location). Step ids are
+      unique over the file (o_ Ostagar, l_ Lothering). Python tools take the step's location from
+      the same M lines (locsim.load_guide element 8).
+    - A target the scanner does not list (a waypoint or map note the game marks: Ostagar's meeting
+      place pre100wp_meeting_player, pre100wp_from_tower, Lothering's mn_bears_attack and
+      mn_bandits_2_*) is found among the engine objects of the hero's area by tag and listed as a
+      place ("отметка"; StepItem, EnumObjects).
+    - Ostagar (pre, 22 steps): Alistair, Duncan, the gate to the Wilds (locked until Duncan sends
+      you: X line), the blood and the treaties, the hut, Morrigan's escort, Duncan, the meeting, the
+      tower, the beacon, the hut after the rescue, the road on; side: the kennel master's mabari
+      (talk, muzzle, flower, back), the hungry prisoner (guard's food, the chest), Rigby's sack,
+      Jogby's body, Rigby's body, the Chasind signs, the ashes. Lothering (lot, 21 steps): the
+      tavern, then the road on; side: Sten (cage, the Revered Mother, key, talk), the chanter's
+      board (bears, bandit gangs, the orphan's mother), Miriam, Barlin, Allison, Ser Donall, the
+      Blackstone liaison, Patter.
+    - Checks, all passing 2026-11-30: coverage.py pre (pages 053-074, 245, 265, 277, 284-286: 45
+      mentions) and lot (075-083, 239, 242, 246, 249, 269, 287, 293: 24 mentions), the rest skipped
+      with reasons below; assistcheck.py arl / pre / lot 44 markers (A ties for defined flags 259 and
+      item-script flags); stagecheck.py pre lot 18 flags with setters; locsim.py 19 new stages;
+      reachcheck.py 28 / 24 targets (origins now from the stages and the step's @ conditions, a
+      day area's exits lead to its _night variant at night). Redcliffe unchanged: all its checks pass.
+    - Live checks not run (game closed): locsim_live.py, dev plan to the loaded targets.
+    - Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan: a save in Ostagar after the origin (or the Lothering save): Задания name
+      Alistair / Duncan with distance; in the night camp after the Joining "Дункан ждёт вас на общем
+      собрании ... отметка, N м" and End walks there; in Lothering Задания "Загляните в таверну
+      Лотеринга", Новые задания the cage, the chanter's board, Miriam, Allison, the Blackstone
+      liaison. Claude reads the log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1285,6 +1316,51 @@ Redcliffe (arl):
 - skip arl board: the walkthrough's "floor board" is the same trap door in Owen's smithy
 - skip arl passage: the secret passage is the castle1 / castle2 steps (the windmill door, the dungeon door); arl210ip_sealed_passage is a sealed one in the dungeon
 - skip arl blackstone: the Blackstone Irregulars' errand in Redcliffe is the dernal step; their boxes are in other towns
+
+Ostagar, Korcari Wilds, Tower of Ishal (pre):
+- skip pre darkspawn: darkspawn are enemies (Враги); the tower and the Wilds are fights the steps do not lead through one by one
+- skip pre hurlock: enemies (Враги)
+- skip pre genlock: enemies (Враги)
+- skip pre rogue: genlock rogues are enemies (Враги)
+- skip pre ogre: the ogre on the tower top is a fight the o_beacon step leads into without naming it
+- skip pre emissary: enemies (Враги)
+- skip pre alpha: alpha hurlocks / genlocks are enemies (Враги)
+- skip pre gazarath: the enemy the ashes call up; the o_ash step leads to the pile of rocks without naming it
+- skip pre ballista: tower ballistae and their soldiers, scenery or fights
+- skip pre side: g1_far_side / h1_far_side are scene markers, not things to go to
+- skip pre point: pre100ip_impact_point* are the battle's scenery
+- skip pre army: the darkspawn army and the dead army are battle scenery
+- skip pre king: King Cailan meets you in scenes (arrival, the meeting); the o_meeting step leads to the meeting place
+- skip pre cailan: see king
+- skip pre loghain: Loghain appears in the camp's scenes and the meeting; no step needs him
+- skip pre sign: signposts of the kennel, the mages and the quartermaster; the scanner lists them
+- skip pre door: the tower's ambush doors and closed Tevinter doors; the tower levels are walked by their stairs (route of o_beacon)
+- skip pre warrior: the Ash Warrior leader and the dead warrior: conversations with no quest
+- skip pre kennel: the tower's kennel (pre430ip_kennel_*) and its lever let war dogs into a fight; the camp's kennel is the mabari steps (the kennel master)
+- skip pre lever: the tower's kennel lever, see kennel
+- skip pre quartermaster: a merchant, listed by the scanner
+- skip pre wynne: a conversation at Ostagar with no quest
+- skip pre statue: the bridge statue, scenery
+- skip pre priestess: a blessing conversation with no quest
+- skip pre jory: a fellow recruit who comes with the story (the Joining is a scene)
+- skip pre templar: templars guarding the mages, ambient
+- skip pre trap: grease trap barrels in fights
+- skip pre barrel: grease trap barrels and plain barrels, loot or fights
+- skip pre note: a loose note, read by the scanner like any object
+
+Lothering (lot):
+- skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers
+- skip lot human: bandit humans, see bandit
+- skip lot templar: Ser Bryant's templars, ambient
+- skip lot bryant: Ser Bryant is an optional conversation; his only quest effect (templars sent to the road bandits) is told in it
+- skip lot refugee: refugees, ambient
+- skip lot farmer: farmers, ambient (Barlin is the poison quest)
+- skip lot giant: the giant spider is an enemy (Враги)
+- skip lot spider: see giant
+- skip lot chest: plain chests, loot (Добыча)
+- skip lot small: small crates and sacks, loot (Добыча)
+- skip lot door: a small door and the windmill door of Lothering lead nowhere the quests need
+- skip lot bodahn: Bodahn the merchant (his camp), listed by the scanner
 
 ## Resources
 

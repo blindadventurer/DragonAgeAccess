@@ -10,14 +10,17 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 
 def load_guide():
-    alias, steps = {}, []
+    # Each step gets its location (the M line above it) as element 8.
+    alias, steps, module = {}, [], ''
     for l in open(os.path.join(ROOT, 'data', 'locguide.txt'), encoding='utf-8'):
         l = l.rstrip('\n')
+        if l.startswith('M;'):
+            module = l.split(';')[1].lower()
         if l.startswith('P;'):
             _, a, r = l.split(';')[:3]
             alias[a] = r
         if l.startswith('S;'):
-            steps.append(l.split(';'))
+            steps.append(l.split(';')[:8] + [module])
     return alias, steps
 
 
@@ -55,8 +58,9 @@ def holds(cond, flags, area, alias):
     return True
 
 
-def opens(steps, alias, flags, area):
-    return [s[2] for s in steps if s[1] == 'main' and holds(s[4], flags, area, alias) and
+def opens(steps, alias, flags, area, module=None):
+    return [s[2] for s in steps if s[1] == 'main' and (module is None or s[8] == module) and
+            holds(s[4], flags, area, alias) and
             (s[5] == '-' or not holds(s[5], flags, area, alias))]
 
 
@@ -70,7 +74,7 @@ if __name__ == '__main__':
         for x in fl:
             p, f = x.split(':')
             flags.add((alias.get(p, p), int(f)))
-        got = opens(steps, alias, flags, area)
+        got = opens(steps, alias, flags, area, m)
         ok = got == want
         bad += not ok
         print('OK ' if ok else 'BAD', '%-4s %-18s %-28s %s' % (m, name, area, ' '.join(got) or '-'),

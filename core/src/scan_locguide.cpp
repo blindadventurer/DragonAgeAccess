@@ -29,11 +29,12 @@ struct LocStep {
     std::vector<LocCond> need, done;
     bool neverDone = false;
     std::vector<LocTarget> targets;
+    std::wstring module;  // the location it belongs to: the M line above it ("arl")
 };
 struct LocGuide {
     bool loaded = false;
-    std::vector<std::wstring> modules;  // "arl"
-    std::wstring name;
+    std::vector<std::wstring> modules;  // "arl", "pre", "lot": one M line each, in file order
+    std::unordered_map<std::wstring, std::wstring> names;  // module -> its name ("Редклиф")
     std::vector<LocStep> steps;
 } g_loc;
 
@@ -78,14 +79,15 @@ void LoadLoc() {
         return;
     }
     std::unordered_map<std::wstring, std::wstring> alias;
-    std::wstring bad;
+    std::wstring bad, module;
     for (std::wstring line : SplitW(txt, L'\n')) {
         if (!line.empty() && line.back() == L'\r') line.pop_back();
         if (line.empty() || line[0] == L'#') continue;
         auto f = SplitW(line, L';');
         if (f[0] == L"M" && f.size() >= 2) {
-            g_loc.modules.push_back(Lower(f[1]));
-            if (f.size() > 2) g_loc.name = f[2];
+            module = Lower(f[1]);  // the steps below belong to this location (2026-11-30)
+            g_loc.modules.push_back(module);
+            if (f.size() > 2) g_loc.names[module] = f[2];
         } else if (f[0] == L"P" && f.size() >= 3) {
             alias[Lower(f[1])] = Lower(f[2]);
         } else if (f[0] == L"S" && f.size() >= 8) {
@@ -103,6 +105,7 @@ void LoadLoc() {
                     size_t at = t.find(L'@');
                     s.targets.push_back({Lower(t.substr(0, at)), at == std::wstring::npos ? L"" : Lower(t.substr(at + 1))});
                 }
+            s.module = module;
             s.text = f[7];
             for (size_t k = 8; k < f.size(); ++k) s.text += L";" + f[k];  // a ";" inside the text
             g_loc.steps.push_back(std::move(s));
@@ -206,9 +209,38 @@ Entry StepItem(const Player& p, const std::vector<Entry>& all, const LocStep& s,
             }
             if (!here || Dist(p, e) < Dist(p, *here)) here = &e;
         }
+    // A target the scanner does not list (a waypoint or a map note the game marks, such as Ostagar's
+    // meeting place pre100wp_meeting_player, 2026-11-30): the engine object with that tag in the
+    // hero's area, as a place to walk to.
+    const RawObject* raw = nullptr;
+    if (!here) {
+        static std::vector<RawObject> objs;
+        objs.clear();
+        bool read = false;
+        for (const LocTarget& tg : s.targets) {
+            if (!tg.area.empty() && tg.area != g_guideArea) continue;
+            if (!read) {
+                EnumObjects(objs, kMaxObjectId);
+                read = true;
+            }
+            for (const RawObject& o : objs)
+                if (o.posOk && Lower(o.tag) == tg.tag && (!g_heroArea || !o.area || o.area == g_heroArea) &&
+                    (!raw || std::hypot(o.x - p.x, o.y - p.y) < std::hypot(raw->x - p.x, raw->y - p.y)))
+                    raw = &o;
+            if (raw) break;
+        }
+    }
     if (here) {
         t = *here;
         log += L" " + s.id + L"=" + here->Key();
+    } else if (raw) {
+        t.kind = L"note";  // a place: End walks there
+        t.id = std::to_wstring(raw->id);
+        t.x = raw->x;
+        t.y = raw->y;
+        t.tag = raw->tag;
+        t.name = raw->name.empty() ? L"отметка" : raw->name;
+        log += L" " + s.id + L"=place " + t.id;
     } else {
         const Entry* door = nullptr;
         std::wstring who;
@@ -230,7 +262,7 @@ Entry StepItem(const Player& p, const std::vector<Entry>& all, const LocStep& s,
             t.x = p.x;
             t.y = p.y;
             t.note = s.text;
-            t.lead = s.main ? g_loc.name : L"Попутно";
+            t.lead = s.main ? g_loc.names[s.module] : L"Попутно";
             if (!s.targets.empty()) t.note += L". Сейчас дорогу туда не найти";
             log += L" " + s.id + L"=line";
         }
@@ -248,10 +280,21 @@ bool LocModule() {
     return false;
 }
 
+// The location the party is in (the longest module prefix of the guide area, or of the dev
+// server's simulated area), and whether a step belongs to it.
+std::wstring CurModule() {
+    const std::wstring& area = g_sim ? g_simArea : g_guideArea;
+    std::wstring best;
+    for (const std::wstring& m : g_loc.modules)
+        if (area.compare(0, m.size(), m) == 0 && m.size() > best.size()) best = m;
+    return best;
+}
+bool Here(const LocStep& s) { return s.module == CurModule(); }
+
 std::wstring OpenMainIds() {
     std::wstring ids;
     for (const LocStep& s : g_loc.steps)
-        if (s.main && Open(s)) ids += (ids.empty() ? L"" : L" ") + s.id;
+        if (s.main && Here(s) && Open(s)) ids += (ids.empty() ? L"" : L" ") + s.id;
     return ids;
 }
 
@@ -273,7 +316,7 @@ std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, b
     std::vector<Entry> side;
     for (int pass = 0; pass < 2; ++pass)
         for (const LocStep& s : g_loc.steps) {
-            if (s.main != (pass == 0) || !Open(s)) continue;
+            if (s.main != (pass == 0) || !Here(s) || !Open(s)) continue;
             bool isNew = !s.main && !InJournalOpen(s.plot);
             if (isNew != newOnes) continue;
             (pass == 0 ? out : side).push_back(StepItem(p, all, s, log));
@@ -309,7 +352,7 @@ std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, b
         for (const GameDest& g : GameDestinations()) {
             bool covered = false, here = false;
             for (const LocStep& s : g_loc.steps)
-                if (Open(s))
+                if (Here(s) && Open(s))
                     for (const LocTarget& tg : s.targets)
                         if (tg.tag == g.tag) covered = true;
             for (const Entry& e : all)
@@ -346,7 +389,7 @@ std::vector<Entry> LocTaskList(const Player& p, const std::vector<Entry>& all, b
         t.x = p.x;
         t.y = p.y;
         t.quest = L"loc:none";
-        t.lead = g_loc.name;
+        t.lead = g_loc.names[CurModule()];
         t.note = newOnes ? L"новых заданий здесь нет" : L"здесь сейчас дел нет";
         out.push_back(t);
     }
@@ -451,7 +494,7 @@ std::wstring LocSimText(const std::wstring& area, const std::wstring& flags) {
     g_sim = true;
     std::wstring mainIds, sideIds;
     for (const LocStep& s : g_loc.steps)
-        if (Open(s)) (s.main ? mainIds : sideIds) += L" " + s.id;
+        if (Here(s) && Open(s)) (s.main ? mainIds : sideIds) += L" " + s.id;
     g_sim = false;
     return L"steps " + std::to_wstring(g_loc.steps.size()) + L", flags " + std::to_wstring(g_simFlags.size()) +
            L", area " + g_simArea + L"\nmain:" + mainIds + L"\nside:" + sideIds + L"\n";
@@ -465,7 +508,7 @@ std::wstring LocGuideText() {
                      (StepsLive() ? L"yes" : L"no") + L"\n";
     for (const LocStep& st : g_loc.steps) {
         bool need = AllHold(st.need), done = !st.neverDone && AllHold(st.done);
-        s += (need && !done ? L"* " : L"  ") + std::wstring(st.main ? L"main " : L"side ") + st.id + L" need " +
+        s += (need && !done ? L"* " : L"  ") + st.module + L" " + std::wstring(st.main ? L"main " : L"side ") + st.id + L" need " +
              (need ? L"yes" : L"no") + L" done " + (done ? L"yes" : L"no") + L"\n";
     }
     return s;
