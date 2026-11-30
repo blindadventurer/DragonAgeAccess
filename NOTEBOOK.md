@@ -62,6 +62,9 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-30 (goal 6 of ЦЕЛИ.txt, game closed): the location guide covers the Urn of Sacred Ashes
+  and Denerim before the Landsmeet (games\dao\NOTEBOOK.md Stages, Location guide v8). Data only.
+  NOT tested in the game.
 - 2026-11-30 (goal 5 of ЦЕЛИ.txt, game closed): the location guide covers Orzammar and the Deep
   Roads (games\dao\NOTEBOOK.md Stages, Location guide v7), built from the game's own quest markers
   (games\dao\tools\marktable.py). Data and Python tools only. NOT tested in the game.

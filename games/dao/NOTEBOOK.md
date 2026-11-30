@@ -1350,6 +1350,43 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       и поговорите со стражей"; in the Commons "В Торговых рядах поговорите с начальником стражи",
       then both sides with their place; on the Deep Roads each area names its exit. Claude reads the
       log afterwards.
+  - Location guide v8, goal 6 of ЦЕЛИ.txt (2026-11-30, game closed): the Urn of Sacred Ashes (module
+    urn: Haven, its chantry, the ruined temple, the caverns, the mountain top, the Gauntlet) and Denerim
+    before the Landsmeet (module den: the Market and its houses, Genitivi's home, Eamon's estate, Howe's
+    estate and Fort Drakon, the alienage; the Landsmeet chamber den600 is left to goal 7).
+    - Urn (14 steps): the chantry, Genitivi, the medallion from the Revered Father (urn100pt_haven 11
+      [+urn110cr_eirik]), Genitivi again (17 -> 12, his scene takes you to the temple: no exit joins
+      them), the temple / caverns / mountain top floor by floor to the Gauntlet, the Guardian, the
+      trials (the riddles: answer each spirit; the bridge: party members on the plates on both sides of
+      the chasm until the four parts appear, IGN 151: HYPOTHESIS until played), the altar before the
+      fire (take off all gear), the Urn (urn200pt_temple 8 PC_HAS_ASHES), the way out, Kolgrim (side).
+    - Denerim main (25): Genitivi's home (urnpt_main 35 -> 28 / 17 the inn: c_urninn in the cir
+      section -> 21 his notes in the back room's chest, without naming who waits there), Haven by the
+      world map; the arrival for the Landsmeet (denpt_main 7), the queen's rescue (Erlina, the
+      distraction, inside, Howe's key, the queen free, Cauthrien, Eamon), Fort Drakon if captured
+      (denpt_captured 45 / 27), the alienage (slave_trade 0 -> 1 / 2 -> 7 -> 12 / 55 -> 14). Denerim's
+      districts are joined by the Denerim map: a step for another district has no target and says so.
+    - Denerim side (65): every game marker standing in a Denerim area (marktable.py on plt_den*.plo and
+      the lite plots: the chanter's board, the Crows and Master Ignacio, the Crimson Oars, the Pearl,
+      Ser Landry, Slim Couldry's eight jobs, Irminric and Oswyn, the orphanage, the beggar, the blood
+      mages, the Mages' Collective's doors, the Blackstone liaison in the Gnawed Noble, the bartender's
+      Crows jobs, Red Jenny), steps m01-m72 (generated, texts by hand). The queen's two markers whose
+      "off" flags come first were split by hand (dn_anora1 / dn_howe / dn_howekey / dn_anora2).
+    - X lines: the hospice front door (the quarantine trick or the side door), its inside door (barred:
+      leave by the side), Howe's front door (Erlina's distraction).
+    - HYPOTHESIS: Slim's first job is done by den200pt_thief_pick1 1 (TAKE_FEE); the private collection's
+      marker is the one in the first Franderel area; the Gauntlet's bridge hint (IGN).
+    - Checks, all passing 2026-11-30 (exit code 0): coverage.py urn (pages 137-152: 36 mentions) and den
+      (129-134, 136, 215-227, 248, 261, 273, 282: 79 mentions); assistcheck.py urn / den (all markers
+      covered; NOWHERE: player, nrd100mn_qunari, den300wp_from_blood_mage); stagecheck.py (11 / 27
+      stage flags with setters); locsim.py (14 / 22 stages, den with the Fort Drakon branch);
+      reachcheck.py (15 / 90 targets). The six earlier locations pass again; the whole file has 363
+      steps and no alias used before its P line.
+    - Live checks not run (game closed). Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan: in Denerim with the Urn quest: Задания "Брат Дженитиви живёт в Торговом
+      квартале Денерима ..." and End walks to his door; in Haven "Ищите брата Дженитиви в деревне ...";
+      in the Gauntlet the trials' line; in Denerim for the Landsmeet the queen's steps one by one.
+      Claude reads the log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1602,6 +1639,78 @@ Orzammar and the Deep Roads (orz), goal 5:
 - skip orz statue: Paragon statues, codex entries
 - skip orz goon: thieves in the palace, enemies
 - skip orz giant: enemies (Враги)
+
+Haven and the Urn (urn), goal 6:
+- skip urn cultist: the cultists of Haven are enemies (Враги) once the village turns
+- skip urn ash: ash wraiths are enemies of the temple (Враги)
+- skip urn dragon: the dragon on the mountain top is an optional fight, never named before
+- skip urn drake: enemies (Враги)
+- skip urn mage: cultist mages are enemies; the Banastor scroll is loot
+- skip urn chest: loot (Добыча)
+- skip urn reaver: enemies (Враги)
+- skip urn archer: enemies; urn200ip_archer_gate is a gate the archers stand behind
+- skip urn trap: trapped containers in the temple; the scanner and the rogue's skills handle them
+- skip urn dragonling: enemies (Враги)
+- skip urn wraith: enemies (Враги)
+- skip urn morrigan: the companions' doubles in the Gauntlet are a fight that comes by itself
+- skip urn leliana: see morrigan
+- skip urn alistair: see morrigan
+- skip urn bronto: a bronto behind a door in the temple, a fight
+- skip urn andraste: a codex entry, found by the scanner
+- skip urn hessarian: the riddle spirits of the Gauntlet: u_trials says to answer each of them
+- skip urn havard: see hessarian
+- skip urn maferath: see hessarian
+- skip urn vasilia: see hessarian
+- skip urn shartan: see hessarian
+
+Denerim before the Landsmeet (den), goal 6:
+- skip den back: den100ip_back_room is a door in the Pearl; the walkthrough's "back" is mostly about back rooms of houses the steps lead into
+- skip den side: side doors and guards: the hospice's side door and its guard are ways in that dn_alien2 leaves to the player
+- skip den map: map objects and the exit to the Denerim map
+- skip den dragon: the dragon egg and codex books are loot or codex entries; the Landsmeet's soldiers are goal 7
+- skip den alistair: the companions' storage chests at the estate are the game's party storage
+- skip den chantry: codex entries
+- skip den loghain: Loghain belongs to the Landsmeet (goal 7)
+- skip den house: house doors on the guide's routes (Goldanna's, the alienage homes) and enemies in the orphanage
+- skip den elf: ambient elves of the market and the alienage
+- skip den sergeant: a Fort Drakon guard, met in the escape (dn_fort)
+- skip den city: a codex entry
+- skip den genitivi: Genitivi is in Haven (urn section); his Denerim home is dn_genitivi
+- skip den zevran: the companions' storage chests
+- skip den valendrian: the alienage elder is among the captives in the Tevinter compound; dn_alien3 leads there
+- skip den store: Alarith's store, a merchant listed by the scanner (Alarith also tells about the alienage: dn_alien1 leads to Shianni)
+- skip den trap: traps; the scanner and the rogue's skills handle them
+- skip den key: a guard captain carrying a key in the Franderel estate, part of m27's robbery
+- skip den crimson: the Crimson Oars' men come with their leader (m08)
+- skip den ash: Ash Warriors of the final battle (goal 7)
+- skip den justine: Awakening and Return to Ostagar characters placed in Denerim for later content
+- skip den ferelden: a codex entry
+- skip den gate: city gates, scenery or goal 7
+- skip den wade: Wade's Emporium (Drake scale armour) is a merchant listed by the scanner
+- skip den herren: see wade
+- skip den redcliffe: Redcliffe soldiers of the final battle (goal 7)
+- skip den blight: a codex entry
+- skip den crow: the Crows ambush the party on the roads, a fight that comes by itself
+- skip den jailor: Fort Drakon and Howe's jailers, met in dn_fort / the estate
+- skip den jenny: the Friends of Red Jenny door; their box goes to the marked place (m72)
+- skip den book: loot
+- skip den wardens: the storage room in the market, a door the scanner lists (m26 leads into it for its quest)
+- skip den notice: the alienage notice board, read by the scanner
+- skip den sanga: the Pearl's madam, an optional talk
+- skip den isabela: a duellist in the Pearl, an optional talk and fight
+- skip den cauthrien: Cauthrien stops you after the rescue in a scene (m41 leads back to Eamon after it)
+- skip den alarith: see store
+- skip den tevinter: Tevinter guards and doors of the alienage, scenes or fights
+- skip den broken: loot and scenery
+- skip den perpetua: an ambient character of the market
+- skip den scroll: loot
+- skip den poster: a wanted poster for the Crows' target, part of m02-m03
+- skip den barrel: loot or fights
+- skip den blackstone: the Denerim liaison is dn_blackstone; the boxes are loot
+- skip den cesar: an ambient character of the market
+- skip den master: Fort Drakon's kennel master, met in the escape
+- skip den liselle: see justine
+- skip den torturer: enemies in Howe's dungeon
 
 Lothering (lot):
 - skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers

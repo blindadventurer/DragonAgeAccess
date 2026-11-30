@@ -123,3 +123,39 @@ T;orz/bhelen;the Carta;orz320ar_royal_palace;wb2:0,carta:5;k_ask
 T;orz/bhelen;Jarvia dead;orz230ar_gangsters_hideout;carta:13,carta:6,wb2:5;b_carta
 T;orz/bhelen;the Paragon;orz320ar_royal_palace;wb2:1,wb3:0,anvil:0;d_enter
 T;orz/bhelen;the king chosen;orz340ar_assembly;anvil:4,wb3:5,omain:7;r_end
+T;urn;Haven;urn100ar_cultists_village;urn:21;u_village
+T;urn;Genitivi found;urn110ar_chantry;haven:7,urn:36;u_genitivi
+T;urn;the medallion;urn110ar_chantry;haven:11;u_medallion
+T;urn;the medallion got;urn110ar_chantry;haven:17;u_genitivi2
+T;urn;the temple;urn200ar_ruined_temple;haven:12;u_temple
+T;urn;the caves;urn210ar_wyrmlings_lair;;u_caves
+T;urn;the mountain top;urn220ar_mountain_top;;u_top
+T;urn;the Gauntlet;urn230ar_the_gauntlet;;u_guardian
+T;urn;the trials;urn230ar_the_gauntlet;gaunt:2;u_trials
+T;urn;the bridge crossed;urn230ar_the_gauntlet;bridge:3;u_fire
+T;urn;the gear off;urn230ar_the_gauntlet;gaunt:0;u_urn
+T;urn;the ashes;urn230ar_the_gauntlet;temple:8;u_back
+T;urn;back in the temple;urn200ar_ruined_temple;;u_back
+T;urn;done;urn200ar_ruined_temple;urn:4;u_end
+T;den;to Genitivi;den200ar_market;urn:35;dn_genitivi
+T;den;the man at home;den270ar_genitivis_home;urn:28;dn_notes
+T;den;the notes;den270ar_genitivis_home;urn:21;dn_haven
+T;den;the Landsmeet called;den211ar_arl_eamon_estate_1;urn:36,urn:4,dmain:7;dn_arrive
+T;den;Erlina;den211ar_arl_eamon_estate_1;rq:0;dn_queen0
+T;den;at Howe's estate;den500ar_arl_exterior;rq:22;dn_queen1
+T;den;the hiding spot;den500ar_arl_exterior;rq:28;m38
+T;den;inside;den510ar_arl_estate;rq:31;dn_anora1
+T;den;Howe's key;den510ar_arl_estate;rq:99;dn_howe m39
+T;den;Howe dead;den511ar_arl_dungeon;rq:40,rq:98,rq:102;dn_howekey dn_anora2
+T;den;the key;den511ar_arl_dungeon;rq:86;dn_anora2
+T;den;the queen free;den510ar_arl_estate;rq:13,rq:14;dn_queenout
+T;den;Cauthrien;den500ar_arl_exterior;rq:101;m41b
+T;den;back at Eamon's;den211ar_arl_eamon_estate_1;;m41
+T;den;the queen safe;den211ar_arl_eamon_estate_1;rq:21,st:0;dn_alien0
+T;den;the alienage;den300ar_elven_alienage;;dn_alien1
+T;den;the plague;den300ar_elven_alienage;st:1,st:2;m42
+T;den;the key and note;den300ar_elven_alienage;st:7;dn_alien3
+T;den;the slaver;den360ar_slaver_compound;st:12;m43
+T;den;the evidence;den360ar_slaver_compound;st:55;dn_alien4
+T;den/fort;captured;den400ar_fort;dmain:7,rq:0,rq:22,rq:31,rq:13,rq:14,cap:45;dn_wait
+T;den/fort;escaping;den400ar_fort;cap:27;dn_fort

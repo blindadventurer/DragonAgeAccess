@@ -297,6 +297,9 @@ P;pieces;lite_rogue_pieces
 S;side;c_deaddrop3;pieces;pieces:1,!pieces:8,!pieces:12,@cir1;pieces:8|pieces:12;liteip_rogue_deaddrop3@cir110ar_inn;Один из тайников для мешочков К. в таверне «Избалованная принцесса» у причала
 S;side;c_dagna;dagna;dagna:0,!dagna:2,!dagna:6,!dagna:7,!dagna:11,!dagna:14,circle:2;dagna:2|dagna:6|dagna:7|dagna:11|dagna:14;cir240cr_irving_post@cir200ar_tower_level_1;Передайте Первому чародею просьбу Дагны из Орзаммара
 S;side;c_godwin2;rogek;rogek:0,!rogek:5,!rogek:8,!rogek:9;rogek:5|rogek:8|rogek:9;cir210cr_godwin@cir210ar_tower_level_2;Отдайте лириум Рогека магу Годвину на втором этаже башни
+# ---- The Urn's lead at the inn (urnpt_main 17 [+urn300cr_innkeeper], Weylon sends you here).
+P;urn;urnpt_main
+S;side;c_urninn;urn;urn:17,!urn:14,!urn:21,!urn:4;urn:14|urn:21|urn:4;urn300cr_innkeeper@cir110ar_inn;Брат Вейлон назвал трактир «Избалованная принцесса» у причала. Поговорите с хозяином таверны
 
 # ==== The Brecilian Forest: the Dalish camp, the west and east forest, the ruins, the werewolves'
 # lair (module ntb, goal 4). Facts: tools\plotinfo.py on plt_ntb*.plo and the side plots below
@@ -519,3 +522,152 @@ S;side;s_witness2;witness;witness:1,!witness:5,@orz100;witness:5;lite_rogue_fals
 S;side;s_deaddrop2;pieces;pieces:1,!pieces:9,@orz100;pieces:9;liteip_rogue_deaddrop2@orz100ar_mountain_pass;Один из тайников для мешочков К. на горном перевале у ворот Орзаммара
 S;side;s_massembly;massembly;massembly:0,!massembly:3,@orz530;massembly:3;orz530wp_lt_assembly_altar@orz530ar_ortan_thaig;Останки твари из Тени нужно отнести к алтарю в тейге Ортан
 S;side;s_tornas;deserters;deserters:1,!deserters:8,!deserters:2,!deserters:3,@orz100;deserters:8|deserters:2|deserters:3;lite_fite_deserter2@orz100ar_mountain_pass;Один из дезертиров, которых ищут Блэкстоунские вольные, на горном перевале у ворот Орзаммара. Поговорите с ним
+S;side;s_ambassador;den200pt_assassin_orz;den200pt_assassin_orz:1,!den200pt_assassin_orz:2;den200pt_assassin_orz:2;orz320cr_lc_ambassador@orz320ar_royal_palace;Цель задания «Аудиенция у посла» в королевском дворце Орзаммара
+
+# ==== The Urn of Sacred Ashes: Haven, the ruined temple, the caverns, the mountain top, the
+# Gauntlet (module urn, goal 6). The Denerim half (Genitivi's home) is in the den section, the
+# inn on Lake Calenhad in the cir section. Facts: tools\plotinfo.py and tools\marktable.py on
+# plt_urn*.plo; tags from urn*.are; the order from the IGN walkthrough 137-152. Haven's chantry and
+# the temple are joined by Genitivi's scene (urn100pt_haven 12), not by an exit.
+M;urn;Убежище и храм Урны
+
+P;urn;urnpt_main
+P;haven;urn100pt_haven
+P;temple;urn200pt_temple
+P;cult;urn200pt_cult
+P;gaunt;urn230pt_gauntlet
+P;bridge;urn230pt_bridge
+
+S;main;u_village;urn;!haven:7,!haven:11,!haven:12,!haven:23,!urn:36,!urn:4,@urn1;haven:7|haven:11|haven:12|haven:23|urn:36;urn100ip_to_chantry@urn100ar_cultists_village;Ищите брата Дженитиви в деревне. Загляните в деревенскую церковь
+S;main;u_genitivi;haven;haven:7|urn:36,!haven:11,!haven:17,!haven:12,!haven:23,@urn1;haven:11|haven:17|haven:12|haven:23;urn110cr_genitivi@urn110ar_chantry;Поговорите с братом Дженитиви
+S;main;u_medallion;haven;haven:11,!haven:17,!haven:12,!haven:23;haven:17|haven:12|haven:23;urn110cr_eirik@urn110ar_chantry;Заберите медальон у преподобного отца в церкви
+S;main;u_genitivi2;haven;haven:17,!haven:12,!haven:23,@urn1;haven:12|haven:23;urn110cr_genitivi@urn110ar_chantry;Медальон у вас. Поговорите с братом Дженитиви, он покажет вход в храм
+S;main;u_temple;temple;haven:12|haven:23|temple:12,!temple:8,!urn:4,!gaunt:10,@urn200;-;urn200ip_to_wyrmling@urn200ar_ruined_temple;Пройдите разрушенный храм вглубь, к спуску в пещеры
+S;main;u_caves;temple;!temple:8,!urn:4,!gaunt:10,@urn210;-;urn210ip_to_mountain_top@urn210ar_wyrmlings_lair;Пройдите пещеры к выходу на вершину горы
+S;main;u_top;temple;!temple:8,!urn:4,!gaunt:10,@urn220;-;urn220ip_to_gauntlet@urn220ar_mountain_top;Идите через вершину горы ко входу в святилище
+S;main;u_guardian;gaunt;!gaunt:2,!gaunt:10,!gaunt:9,@urn230;gaunt:2|gaunt:10|gaunt:9;urn230cr_guardian@urn230ar_the_gauntlet;Поговорите со Стражем
+S;main;u_trials;gaunt;gaunt:2,!bridge:3,!gaunt:0,!temple:8,@urn230;bridge:3|gaunt:0|temple:8;urn230ip_riddle_door@urn230ar_the_gauntlet,urn230wp_bridge@urn230ar_the_gauntlet;Пройдите испытания Стража. В первом зале духи загадывают загадки: ответьте каждому, тогда дверь откроется. Дальше мост над пропастью: он собирается, когда спутники стоят на плитах по обе стороны пропасти, переставляйте их, пока не появятся все четыре части
+S;main;u_fire;gaunt;bridge:3,!gaunt:0,!temple:8,@urn230;gaunt:0|temple:8;urn230ip_altar@urn230ar_the_gauntlet;Перед стеной огня осмотрите алтарь: пройти можно, только сняв всё снаряжение
+S;main;u_urn;temple;gaunt:0,!temple:8,@urn230;temple:8;urn230ip_sacred_urn@urn230ar_the_gauntlet;Пройдите сквозь огонь и поднимитесь к Урне Священного Праха
+S;main;u_back;temple;temple:8,!urn:4,@urn2;urn:4;urn200ip_to_village@urn200ar_ruined_temple;Прах у вас. Выходите из святилища и возвращайтесь в Редклиф к эрлу Эамону
+S;main;u_end;urn;urn:4;-;-;Дела в храме закончены. Отнесите прах эрлу Эамону в Редклиф
+S;side;u_kolgrim;cult;cult:1,!cult:0,!cult:5;cult:0|cult:5;urn210cr_kolgrim@urn210ar_wyrmlings_lair,urn210cr_kolgrim@urn220ar_mountain_top;Вернитесь к Колгриму
+
+# ==== Denerim before the Landsmeet (module den, goal 6): the Market district and its houses, the
+# alienage, Eamon's estate, Howe's estate and Fort Drakon (the queen's rescue), Genitivi's home
+# (the Urn's Denerim half). The Landsmeet chamber den600 is goal 7. Facts: tools\plotinfo.py and
+# tools\marktable.py on plt_den*.plo and the lite plots that mark Denerim tags; the order from
+# the IGN walkthrough 129-136, 216-228. The steps m01-m72 follow the game's own markers (built by
+# a scratch generator from the marker table, the texts by hand); the city's districts are joined
+# by the Denerim map, not by exits, so a step for another district says so and has no target.
+M;den;Денерим
+
+X;den300ip_to_hospice_front;the Tevinter guard lets you in after the quarantine trick (slave_trade 3), or the side door; dn_alien2 and m42 say so
+X;den340ip_to_alienage_front;the hospice's front door is barred from inside: leave by the side door (den340ip_to_alienage_side)
+X;den500ip_to_arl_estate_frnt;Erlina's distraction opens the way in (rescue_the_queen 29 / 31); dn_queen2 leads through it
+
+P;urn;urnpt_main
+P;haven;urn100pt_haven
+P;dmain;denpt_main
+P;rq;denpt_rescue_the_queen
+P;cap;denpt_captured
+P;st;denpt_slave_trade
+
+# ---- The Urn's Denerim half: Genitivi's home (urnpt_main 35 -> 28 / 17 -> 21 his notes).
+S;main;dn_genitivi;urn;urn:35,!urn:28,!urn:17,!urn:14,!urn:19,!urn:16,!urn:21,!urn:4;urn:28|urn:17|urn:16|urn:21;den270cr_weylon@den270ar_genitivis_home;Брат Дженитиви живёт в Торговом квартале Денерима. Зайдите к нему домой
+S;main;dn_notes;urn;urn:28|urn:17|urn:19|urn:16|urn:13|urn:25,!urn:21,!urn:4;urn:21;den270ip_weylon_chest@den270ar_genitivis_home;Ищите записи брата Дженитиви в задней комнате его дома
+S;main;dn_haven;urn;urn:21,!urn:36,!urn:4,!haven:7,!haven:12;urn:36|haven:7|haven:12;-;Записи брата Дженитиви указывают на деревню Убежище в горах. Отправляйтесь туда по карте мира
+# ---- The Landsmeet's run-up: the arrival at Eamon's estate (denpt_main 7), the queen's rescue
+# (rescue_the_queen 0 Erlina, 22 at Howe's, 28 / 29 the distraction, 25 inside, 99 Howe's key,
+# 102 / 86 the key, 14 the queen free, 101 Cauthrien, 21 done), Fort Drakon if captured.
+S;main;dn_arrive;dmain;dmain:7,!rq:0,!rq:22,!rq:21,!dmain:9;rq:0|rq:22|rq:21|dmain:9;den211cr_eamon@den211ar_arl_eamon_estate_1;Вы прибыли в Денерим на Собрание земель. Поговорите с эрлом Эамоном в его поместье
+S;main;dn_queen0;rq;rq:0,!rq:22,!rq:25,!rq:28,!rq:29,!rq:14,!rq:21,!@den5;rq:22|rq:25|rq:28|rq:29|rq:14|rq:21;-;Эрлина ждёт вас у поместья эрла Хоу. Отправляйтесь туда по карте Денерима
+S;main;dn_queen1;rq;rq:0|rq:22,!rq:25,!rq:28,!rq:29,!rq:31,!rq:14,@den500;rq:25|rq:28|rq:29|rq:31|rq:14;den212cr_erlina@den500ar_arl_exterior;Поговорите с Эрлиной у поместья эрла Хоу
+S;main;dn_queen2;rq;rq:29|rq:31,!rq:25,!rq:14,@den500;rq:25|rq:14;den500ip_to_arl_estate_frnt@den500ar_arl_exterior,den500ip_to_arl_estate_rear@den500ar_arl_exterior;Стража отвлечена. Войдите в поместье
+S;main;dn_anora1;rq;rq:25|rq:31|rq:29,@den510,!rq:99,!rq:14,!rq:102,!rq:86;rq:99|rq:14|rq:102|rq:86;den510cr_anora@den510ar_arl_estate;Найдите покои королевы Аноры в поместье эрла Хоу
+S;main;dn_howe;rq;rq:99,!rq:40,!rq:86,!rq:102,!rq:14;rq:40|rq:86|rq:102|rq:14;den511cr_howe@den511ar_arl_dungeon;Ключ от покоев королевы у эрла Хоу. Ищите его в подземелье поместья
+S;main;dn_howekey;rq;rq:102,!rq:86,!rq:14;rq:86|rq:14;den511cr_howe@den511ar_arl_dungeon;Заберите ключ с тела эрла Хоу
+S;main;dn_anora2;rq;rq:86|rq:13|rq:102,!rq:14;rq:14;den510cr_anora@den510ar_arl_estate;Ключ у вас. Освободите королеву Анору
+S;main;dn_queenout;rq;rq:14,!rq:101,!rq:21,!cap:45,!cap:27,@den5;rq:101|rq:21|cap:45|cap:27;den500ip_exit@den500ar_arl_exterior;Королева свободна. Выведите её из поместья
+S;main;dn_wait;cap;cap:45,!cap:47,!cap:27,!rq:21;cap:47|cap:27|rq:21;-;Вас схватили. Ждите: спутники идут на выручку
+S;main;dn_fort;cap;cap:27|cap:47|cap:65|cap:66|cap:67|cap:68|cap:69|cap:73|cap:79,!rq:21,@den400;rq:21;-;Бегите из форта Драккон. Подробности в журнале: клавиша Home
+# ---- The alienage (slave_trade 0 given, 1 / 2 heard, 7 the key, 55 the evidence, 14 done).
+S;main;dn_alien0;st;st:0,!st:1,!st:2,!st:7,!st:12,!st:55,!st:14,!@den3;st:1|st:2|st:7|st:14;-;Расследуйте беспорядки в эльфинаже. Отправляйтесь туда по карте Денерима
+S;main;dn_alien1;st;st:0,!st:1,!st:2,!st:7,!st:12,!st:55,!st:14,@den300;st:1|st:2|st:7|st:14;den300cr_shianni@den300ar_elven_alienage;Расспросите жителей эльфинажа о беспорядках
+S;main;dn_alien2;st;st:1,!st:2,!st:7,!st:12,!st:55,!st:14;st:2|st:7|st:14;den300ip_to_hospice_front@den300ar_elven_alienage;По эльфинажу гуляет чума, тевинтерцы держат лечебницу. Загляните туда: через стражника у входа или через боковую дверь
+S;main;dn_alien3;st;st:7,!st:12,!st:55,!st:14;st:12|st:55|st:14;den360cr_caladrius@den360ar_slaver_compound;Ключ и записка у вас. Идите в задние помещения тевинтерцев в эльфинаже
+S;main;dn_alien4;st;st:55,!st:14;st:14;-;Доказательства у вас. Вернитесь к эрлу Эамону в его поместье по карте Денерима
+
+# ---- The game's markers: side quests of the Market and the alienage, the queen's rescue.
+S;side;m01;den200pt_alley_justice;den200pt_alley_justice:2,!den200pt_alley_justice:3;den200pt_alley_justice:3;den200cr_chanter_denerim@den200ar_market;Отчитайтесь перед певчей Розамундой у церковной доски на рынке
+S;side;m02;den200pt_assassin_den;den200pt_assassin_den:2|den200pt_assassin_den:4,!den200pt_assassin_den:3;den200pt_assassin_den:3;den200cr_ignacio@den200ar_market,den200cr_ignacio@den220ar_noble_tavern;Поговорите с мастером Игнасио в «Покусанном дворянине»
+S;side;m03;den200pt_assassin_den;den200pt_assassin_den:10,!den200pt_assassin_den:4;den200pt_assassin_den:4;den100cr_paedan@den100ar_brothel;Цель первого испытания в «Жемчужине»
+S;side;m04;den200pt_assassin_end;den200pt_assassin_end:0,!den200pt_assassin_end:2;den200pt_assassin_end:2;den963cr_chase@den964ar_end_assassin;Цель задания «Выкуп» отмечена на карте Денерима
+S;side;m05;den200pt_assassin_end;den200pt_assassin_end:2,!den200pt_assassin_end:1;den200pt_assassin_end:1;den200cr_ignacio@den200ar_market,den200cr_ignacio@den220ar_noble_tavern;Вернитесь к мастеру Игнасио
+S;side;m06;den200pt_assassin_nrd;den200pt_assassin_nrd:2,!den200pt_assassin_nrd:1;den200pt_assassin_nrd:1;den220ip_assassin_chest@den220ar_noble_tavern;Сундук для поручений Игнасио в «Покусанном дворянине»
+S;side;m07;den200pt_assassin_orz;den200pt_assassin_orz:2,!den200pt_assassin_orz:0;den200pt_assassin_orz:0;den220ip_assassin_chest@den220ar_noble_tavern;Сундук для поручений Игнасио в «Покусанном дворянине»
+S;side;m08;den200pt_crimson;den200pt_crimson:0,!den200pt_crimson:3,!den200pt_crimson:4,!den200pt_crimson:5;den200pt_crimson:3|den200pt_crimson:4|den200pt_crimson:5;den220cr_crimsons_oars_lead@den220ar_noble_tavern;Наёмники «Багровых вёсел» в «Покусанном дворянине». Разберитесь с ними
+S;side;m09;den200pt_crimson;den200pt_crimson:3|den200pt_crimson:4|den200pt_crimson:5,!den200pt_crimson:1;den200pt_crimson:1;den200cr_kylon@den200ar_market;Поговорите с сержантом Килоуном на рынке
+S;side;m10;den200pt_fazzil_request;den200pt_fazzil_request:1,!den200pt_fazzil_request:3,!den200pt_fazzil_request:5;den200pt_fazzil_request:3|den200pt_fazzil_request:5;den350ip_fazzil_chest@den350ar_slaver_apartments;Секстант Фаззиля в сундуке в доме тевинтерцев в эльфинаже
+S;side;m11;den200pt_fazzil_request;den200pt_fazzil_request:5,!den200pt_fazzil_request:3;den200pt_fazzil_request:3;den200cr_chanter_denerim@den200ar_market;Отнесите секстант певчей Розамунде у церковной доски
+S;side;m12;den200pt_gen_assassin;den200pt_gen_assassin:12,!den200pt_gen_assassin:13;den200pt_gen_assassin:13;den200cr_ignacio@den200ar_market,den200cr_ignacio@den220ar_noble_tavern;Поговорите с мастером Игнасио
+S;side;m13;den200pt_mia;den200pt_mia:1,!den200pt_mia:2,!den200pt_mia:4;den200pt_mia:2|den200pt_mia:4;den511cr_crazy_victim@den511ar_arl_dungeon;Рексел где-то в подземелье поместья эрла Хоу
+S;side;m14;den200pt_mia;den200pt_mia:2,!den200pt_mia:3;den200pt_mia:3;den200cr_chanter_denerim@den200ar_market;Поговорите с певчей Розамундой у церковной доски на рынке
+S;side;m15;den200pt_pearls_swine;den200pt_pearls_swine:0,!den200pt_pearls_swine:2,!den200pt_pearls_swine:12;den200pt_pearls_swine:2|den200pt_pearls_swine:12;den100cr_white_falcon_lead@den100ar_brothel;Наёмники в «Жемчужине». Избавьтесь от них
+S;side;m16;den200pt_ser_landry;den200pt_ser_landry:0,!den200pt_ser_landry:4,!den200pt_ser_landry:5,!den200pt_ser_landry:6,!den200pt_ser_landry:12;den200pt_ser_landry:4|den200pt_ser_landry:5|den200pt_ser_landry:6|den200pt_ser_landry:12;mp_den200cr_ser_landry_0@den200ar_market;Сер Ландри ждёт вас на дуэль, место отмечено на карте
+S;side;m17;den200pt_thief;den200pt_thief:16,!den200pt_thief:6,!den200pt_thief:14;den200pt_thief:6|den200pt_thief:14;den200cr_couldry@den200ar_market;Поговорите с Пронырой на рынке
+S;side;m18;den200pt_thief_pick1;den200pt_thief_pick1:0,!den200pt_thief_pick1:2;den200pt_thief_pick1:2;den200cr_pick1_maid@den200ar_market;Служанка знатной дамы на рынке. Украдите её кошелёк
+S;side;m19;den200pt_thief_pick1;den200pt_thief_pick1:2,!den200pt_thief_pick1:1;den200pt_thief_pick1:1;den200cr_couldry@den200ar_market;Кошелёк у вас. Вернитесь к Проныре
+S;side;m20;den200pt_thief_pick2;den200pt_thief_pick2:0,!den200pt_thief_pick2:2;den200pt_thief_pick2:2;den230cr_pick2_nancine@den230ar_wonders_of_thedas;Сер Нэнсин в «Чудесах Тедаса». Добудьте её меч
+S;side;m21;den200pt_thief_pick3;den200pt_thief_pick3:0,!den200pt_thief_pick3:3;den200pt_thief_pick3:3;den200cr_pick3_silversmith@den200ar_market;Мастер Тилвер на рынке. Украдите его ключ
+S;side;m22;den200pt_thief_pick3;den200pt_thief_pick3:0,!den200pt_thief_pick3:2;den200pt_thief_pick3:2;den200wp_pick3_silver@den200ar_market;Место кражи ключа мастера Тилвера отмечено на рынке
+S;side;m23;den200pt_thief_pick4;den200pt_thief_pick4:0,!den200pt_thief_pick4:2;den200pt_thief_pick4:2;den220cr_pick4_seneshal@den220ar_noble_tavern;Сенешаль в «Покусанном дворянине». Украдите корону тэйрна
+S;side;m24;den200pt_thief_sneak1;den200pt_thief_sneak1:0,!den200pt_thief_sneak1:3,!den200pt_thief_sneak1:4,!den200pt_thief_sneak1:5;den200pt_thief_sneak1:3|den200pt_thief_sneak1:4|den200pt_thief_sneak1:5;den220ip_sophie_chest@den220ar_noble_tavern;Сундук хозяйки в «Покусанном дворянине». Обчистите его, пока её нет
+S;side;m25;den200pt_thief_sneak2;den200pt_thief_sneak2:0,!den200pt_thief_sneak2:2;den200pt_thief_sneak2:2;den200wp_couldry_steal2@den200ar_market;Место кражи серебра отмечено на рынке
+S;side;m26;den200pt_thief_sneak2;den200pt_thief_sneak2:0,!den200pt_thief_sneak2:2;den200pt_thief_sneak2:2;den260ip_howe_silver@den260ar_warden_cache;Серебро эрла Хоу на складе на рынке
+S;side;m27;den200pt_thief_sneak3;den200pt_thief_sneak3:0,!den200pt_thief_sneak3:3;den200pt_thief_sneak3:3;den970mn_treasure@den970ar_franderel_estate;Частная коллекция в поместье Франдерела
+S;side;m28;den200pt_thief_sneak4;den200pt_thief_sneak4:2,!den200pt_thief_sneak4:1,!den200pt_thief_sneak4:3;den200pt_thief_sneak4:1|den200pt_thief_sneak4:3;den200cr_couldry@den200ar_market;Вернитесь к Проныре на рынке
+S;side;m29;den300pt_insane_beggar;den300pt_insane_beggar:0,!den300pt_insane_beggar:1;den300pt_insane_beggar:1;den300cr_otto_beggar@den300ar_elven_alienage;Отнесите амулет нищей девочке в эльфинаже
+S;side;m30;den300pt_last_request;den300pt_last_request:1,!den300pt_last_request:2;den300pt_last_request:2;den961cr_blood_mage_last@den961ar_blood_mage;Найдите малефикаров в эльфинаже
+S;side;m31;den300pt_some_wicked;den300pt_some_wicked:7,!den300pt_some_wicked:9,!den300pt_some_wicked:12;den300pt_some_wicked:9|den300pt_some_wicked:12;den300wp_from_orphanage@den300ar_elven_alienage;Помогите серу Отто: идите к сиротскому приюту в эльфинаже
+S;side;m32;den300pt_some_wicked;den300pt_some_wicked:7,!den300pt_some_wicked:9,!den300pt_some_wicked:12;den300pt_some_wicked:9|den300pt_some_wicked:12;den960mn_demon_1@den960ar_orphanage;Помогите серу Отто: осмотрите сиротский приют
+S;side;m33;den300pt_some_wicked;den300pt_some_wicked:9,!den300pt_some_wicked:12,!den300pt_some_wicked:17;den300pt_some_wicked:12|den300pt_some_wicked:17;den960mn_demon_2@den960ar_orphanage;Осмотрите дальнюю часть сиротского приюта
+S;side;m34;den300pt_some_wicked;den300pt_some_wicked:18,!den300pt_some_wicked:7;den300pt_some_wicked:7;den300cr_otto@den300ar_elven_alienage,den300cr_otto@den960ar_orphanage;Расскажите о находке серу Отто
+S;side;m35;denpt_irminric;denpt_irminric:0,!denpt_irminric:1,!denpt_irminric:2,!denpt_irminric:3;denpt_irminric:1|denpt_irminric:2|denpt_irminric:3;den220cr_alfstanna@den220ar_noble_tavern;Отнесите кольцо-печатку Ирминрика тэйрне Альфстанне в «Покусанного дворянина»
+S;side;m36;denpt_oswyn;denpt_oswyn:0,!denpt_oswyn:1,!denpt_oswyn:2,!denpt_oswyn:3;denpt_oswyn:1|denpt_oswyn:2|denpt_oswyn:3;den220cr_sighard@den220ar_noble_tavern;Расскажите банну Сигхарду о его сыне: банн в «Покусанном дворянине»
+S;main;m38;denpt_rescue_the_queen;denpt_rescue_the_queen:28,!denpt_rescue_the_queen:31;denpt_rescue_the_queen:31;den500wp_hiding_spot@den500ar_arl_exterior;Эрлина отвлечёт стражу. Ждите её знака в укрытии у поместья
+S;main;m39;denpt_rescue_the_queen;denpt_rescue_the_queen:99,!denpt_rescue_the_queen:98;denpt_rescue_the_queen:98;den510ip_cell_door@den510ar_arl_estate;В поместье отмечена дверь камеры. Осмотрите её
+S;main;m41;denpt_rescue_the_queen;denpt_rescue_the_queen:101,!denpt_rescue_the_queen:21,@den2;denpt_rescue_the_queen:21;den211cr_eamon@den211ar_arl_eamon_estate_1;Вернитесь в поместье эрла Эамона в Торговом квартале
+S;main;m41b;denpt_rescue_the_queen;denpt_rescue_the_queen:101,!denpt_rescue_the_queen:21,!@den2;denpt_rescue_the_queen:21;-;Вернитесь в поместье эрла Эамона по карте Денерима
+S;main;m42;denpt_slave_trade;denpt_slave_trade:2,!denpt_slave_trade:7;denpt_slave_trade:7;den340ip_note@den340ar_hospice,den340ip_note@den350ar_slaver_apartments;Ищите пропавших эльфов в лечебнице тевинтерцев в эльфинаже: войти можно через стражника у входа или через боковую дверь
+S;main;m43;denpt_slave_trade;denpt_slave_trade:12,!denpt_slave_trade:55;denpt_slave_trade:55;den360cr_caladrius@den360ar_slaver_compound;Ищите доказательства у Каладриуса в задних помещениях тевинтерцев
+S;side;m44;lite_chant_rand_civil;lite_chant_rand_civil:2,!lite_chant_rand_civil:3;lite_chant_rand_civil:3;den200cr_chanter_denerim@den200ar_market;Вернитесь к певчей Розамунде у церковной доски
+S;side;m45;lite_chant_rand_refugee;lite_chant_rand_refugee:2|lite_chant_rand_refugee:3,!lite_chant_rand_refugee:4;lite_chant_rand_refugee:4;den200cr_chanter_denerim@den200ar_market;Вернитесь к певчей Розамунде у церковной доски
+S;side;m46;lite_mage_warning;lite_mage_warning:1,!lite_mage_warning:4;lite_mage_warning:4;litip_mage_warndoor1@den200ar_market;Пометьте дом родственников обвинённого на рынке
+S;side;m47;lite_mage_warning;lite_mage_warning:1,!lite_mage_warning:5;lite_mage_warning:5;litip_mage_warndoor2@den200ar_market;Пометьте ещё один дом родственников обвинённого на рынке
+S;side;m48;lite_mage_warning;lite_mage_warning:1,!lite_mage_warning:6;lite_mage_warning:6;litip_mage_warndoor3@den950ar_alley_justice_1;Пометьте дом родственников обвинённого в переулке
+S;side;m49;lite_mage_warning;lite_mage_warning:1,!lite_mage_warning:7;lite_mage_warning:7;litip_mage_warndoor4@den951ar_alley_justice_2;Пометьте дом родственников обвинённого в переулке
+S;side;m50;lite_multi_gax;lite_multi_gax:0,!lite_multi_gax:1;lite_multi_gax:1;mn_den951_from_den972@den951ar_alley_justice_2;Место из писем отмечено в переулке Денерима
+S;side;m51;lite_rogue_decisions;lite_rogue_decisions:1,!lite_rogue_decisions:9;lite_rogue_decisions:9;lite_rogue_competition2@den976ar_rogue_random_enc;Подручные К. отмечены на карте Денерима
+S;side;m52;lite_rogue_decisions;lite_rogue_decisions:5,!lite_rogue_decisions:7;lite_rogue_decisions:7;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m53;lite_rogue_decisions;lite_rogue_decisions:9,!lite_rogue_decisions:6;lite_rogue_decisions:6;lite_rogue_k@den974ar_rogue_k;К. отмечен на карте Денерима
+S;side;m54;lite_rogue_letters;lite_rogue_letters:2,!lite_rogue_letters:3;lite_rogue_letters:3;den220cr_bartender@den220ar_noble_tavern;Отнесите двенадцать любовных писем трактирщику «Покусанного дворянина»
+S;side;m55;lite_rogue_new_ground;lite_rogue_new_ground:1,!lite_rogue_new_ground:7;lite_rogue_new_ground:7;den200cr_gorim@den200ar_market;Подайте условленный знак Гориму на рынке
+S;side;m56;lite_rogue_new_ground;lite_rogue_new_ground:1,!lite_rogue_new_ground:9;lite_rogue_new_ground:9;den230cr_proprietor@den230ar_wonders_of_thedas;Подайте условленный знак хозяину «Чудес Тедаса»
+S;side;m57;lite_rogue_new_ground;lite_rogue_new_ground:1,!lite_rogue_new_ground:8;lite_rogue_new_ground:8;den700cr_theohild@den200ar_market;Подайте условленный знак Теохильд на рынке
+S;side;m58;lite_rogue_new_ground;lite_rogue_new_ground:2,!lite_rogue_new_ground:3;lite_rogue_new_ground:3;lite_rogue_board_decide@den200ar_market;Сообщите о сделанном у доски Хартии на рынке
+S;side;m59;lite_rogue_new_ground;lite_rogue_new_ground:3,!lite_rogue_new_ground:4;lite_rogue_new_ground:4;lite_rogue_competition1@den976ar_rogue_random_enc;Подручные Д. отмечены на карте Денерима
+S;side;m60;lite_rogue_new_ground;lite_rogue_new_ground:4,!lite_rogue_new_ground:11;lite_rogue_new_ground:11;lite_rogue_d@den975ar_rogue_d;Д. отмечен на карте Денерима
+S;side;m61;lite_rogue_new_ground;lite_rogue_new_ground:5,!lite_rogue_new_ground:6;lite_rogue_new_ground:6;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m62;lite_rogue_pieces;lite_rogue_pieces:1,!lite_rogue_pieces:7;lite_rogue_pieces:7;liteip_rogue_deaddrop1@den200ar_market;Один из тайников для мешочков К. на рынке
+S;side;m63;lite_rogue_pieces;lite_rogue_pieces:2,!lite_rogue_pieces:3,!lite_rogue_pieces:6;lite_rogue_pieces:3|lite_rogue_pieces:6;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m64;lite_rogue_solving;lite_rogue_solving:1,!lite_rogue_solving:6,!lite_rogue_solving:9;lite_rogue_solving:6|lite_rogue_solving:9;liteip_rogue_bodybag1@den100ar_brothel;Тело в «Жемчужине». Избавьтесь от него
+S;side;m65;lite_rogue_solving;lite_rogue_solving:1,!lite_rogue_solving:5,!lite_rogue_solving:9;lite_rogue_solving:5|lite_rogue_solving:9;liteip_rogue_bodybag2@den200ar_market;Тело на рынке. Избавьтесь от него
+S;side;m66;lite_rogue_solving;lite_rogue_solving:1,!lite_rogue_solving:4,!lite_rogue_solving:9;lite_rogue_solving:4|lite_rogue_solving:9;liteip_rogue_bodybag3@den260ar_warden_cache;Тело на складе на рынке. Избавьтесь от него
+S;side;m67;lite_rogue_solving;lite_rogue_solving:2,!lite_rogue_solving:3;lite_rogue_solving:3;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m68;lite_rogue_solving;lite_rogue_solving:4|lite_rogue_solving:5|lite_rogue_solving:6,!lite_rogue_solving:2,!lite_rogue_solving:9;lite_rogue_solving:2|lite_rogue_solving:9;liteip_rogue_dumpsite@den200ar_market;Место, куда спрятать тело, на рынке
+S;side;m69;lite_rogue_terms;lite_rogue_terms:2,!lite_rogue_terms:3;lite_rogue_terms:3;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m70;lite_rogue_witness;lite_rogue_witness:1,!lite_rogue_witness:6;lite_rogue_witness:6;lite_rogue_false_witness3@den230ar_wonders_of_thedas;Один из лжесвидетелей в «Чудесах Тедаса»
+S;side;m71;lite_rogue_witness;lite_rogue_witness:2,!lite_rogue_witness:3;lite_rogue_witness:3;den220cr_bartender@den220ar_noble_tavern;Вернитесь к трактирщику «Покусанного дворянина» в Торговом квартале
+S;side;m72;lite_tow_jenny;lite_tow_jenny:0,!lite_tow_jenny:1;lite_tow_jenny:1;den200wp_redjenny@den200ar_market;Отнесите расписную шкатулку Друзьям Рыжей Дженни, место отмечено на рынке
+S;side;dn_blackstone;lite_fite_blackstone;!lite_fite_blackstone:0,!lite_fite_blackstone:1,@den2;lite_fite_blackstone:0|lite_fite_blackstone:1;lite_fite_blackstone@den220ar_noble_tavern;В «Покусанном дворянине» сидит связной Блэкстоунских вольных. С ним можно поговорить
