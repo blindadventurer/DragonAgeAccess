@@ -62,6 +62,9 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-11-30 (goal 4 of ЦЕЛИ.txt, game closed): the location guide covers the Brecilian Forest
+  (games\dao\NOTEBOOK.md Stages, Location guide v6). Data and Python tools only; no shared code
+  changed. NOT tested in the game.
 - 2026-11-30 (goal 3 of ЦЕЛИ.txt, game closed): the location guide covers the Circle Tower
   (games\dao\NOTEBOOK.md Stages, Location guide v5). Shared change: locguide.txt may hold
   "G;<area prefix>;<why>" lines that hand areas to another guide; scan_locguide.cpp

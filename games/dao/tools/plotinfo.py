@@ -1,6 +1,7 @@
 # Everything a location guide needs about plots, one line per flag: number, name, journal text,
 # the game's markers (Plot Assist: +tag on, -tag off), who sets it (dlg owner / ncs script).
 # usage (from games\dao): python -X utf8 tools\plotinfo.py <plot resref or glob> ...
+#   PLOTINFO_TEXT=<n> prints up to n characters of each journal text (default 150).
 #   e.g. python -X utf8 tools\plotinfo.py "pre100pt_*" lot100pt_sten
 import sys, os, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,4 +57,4 @@ for pl in plots:
         who = ', '.join(sorted(sets.get((name, n), ()))[:4])
         t = tx(fl.get(13004))
         print('  %3d %-40s %s%s%s' % (n, (fl.get(13002) or '').strip('\x00')[:40],
-              ('[' + assist + '] ') if assist else '', ('{' + who + '} ') if who else '', t[:150]))
+              ('[' + assist + '] ') if assist else '', ('{' + who + '} ') if who else '', t[:int(os.environ.get('PLOTINFO_TEXT', '150'))]))

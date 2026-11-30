@@ -122,7 +122,7 @@ def origins(s):
             for x in fl:
                 p, f = x.split(':')
                 flags.add((alias.get(p, p), int(f)))
-            if m == s[8] and s[2] in locsim.opens(steps, alias, flags, area, m):
+            if m.split('/')[0] == s[8] and s[2] in locsim.opens(steps, alias, flags, area, m.split('/')[0]):
                 out |= reach(area)
     if not out:
         for t in s[6].split(','):

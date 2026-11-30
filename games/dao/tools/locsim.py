@@ -31,7 +31,7 @@ def load_stages(mods=None):
         if not l.startswith('T;'):
             continue
         f = l.split(';')
-        if mods and f[1] not in mods:
+        if mods and f[1].split('/')[0] not in mods:
             continue
         out.append((f[1], f[2], f[3], [x for x in f[4].split(',') if x], f[5].split()))
     return out
@@ -74,7 +74,7 @@ if __name__ == '__main__':
         for x in fl:
             p, f = x.split(':')
             flags.add((alias.get(p, p), int(f)))
-        got = opens(steps, alias, flags, area, m)
+        got = opens(steps, alias, flags, area, m.split('/')[0])
         ok = got == want
         bad += not ok
         print('OK ' if ok else 'BAD', '%-4s %-18s %-28s %s' % (m, name, area, ' '.join(got) or '-'),

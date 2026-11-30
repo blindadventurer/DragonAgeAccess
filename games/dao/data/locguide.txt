@@ -288,3 +288,88 @@ S;side;c_page2;pages;!pagecod:1,!pages:1,@cir220;pagecod:1|pages:1;cir220ip_lt_p
 S;side;c_page3;pages;!pagecod:2,!pages:1,@cir220;pagecod:2|pages:1;cir220ip_lt_page3@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
 S;side;c_page4;pages;!pagecod:3,!pages:1,@cir220;pagecod:3|pages:1;cir220ip_lt_page4@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
 S;side;c_page5;pages;!pagecod:4,!pages:1,@cir220;pagecod:4|pages:1;cir220ip_lt_page5@cir220ar_tower_level_3;На этом этаже лежит вырванная страница. Прочтите её
+
+# ==== The Brecilian Forest: the Dalish camp, the west and east forest, the ruins, the werewolves'
+# lair (module ntb, goal 4). Facts: tools\plotinfo.py on plt_ntb*.plo and the side plots below
+# (flags, journal, Plot Assist, setters); tags and names from ntb*.are and the templates; the order
+# from the IGN walkthrough 104-128 and the side quest pages 252, 258, 268, 275, 283, 294.
+# Both endings: the werewolves' way (the Lady, then the Keeper brought to her: 14 or 17 / 13) and
+# the elves' way (the white wolf's heart to the Keeper: 32). Characters are named only once met.
+M;ntb;Бресилианский лес
+
+P;nmain;ntb000pt_main
+P;ntalk;ntb000pt_talked_to
+P;hpath;ntb210pt_heart_path
+P;goak;ntb220pt_grand_oak
+P;hermit;ntb210pt_hermit
+P;lady;ntb340pt_lady
+P;elora;ntb100pt_elora
+P;varath;ntb100pt_varathorn
+P;cammen;ntb100pt_cammen
+P;danyla;ntb220pt_danyla
+P;deygan;ntb200pt_deygan
+P;rev;ntb210pt_revenant
+P;ritual;ntb330pt_elven_ritual
+P;phyl;ntb330pt_phylactery
+P;killer;lite_mage_killer
+P;terms;lite_rogue_terms
+
+# ---- The camp: the sentry at the entrance, the Keeper (PC_TOLD_TO_FIND_HEART 3).
+S;main;n_mithra;nmain;!nmain:2,!nmain:3,!nmain:31,@ntb100;nmain:2|nmain:3;ntb100cr_mithra@ntb100ar_dalish_camp;У входа в лагерь долийцев стоит часовая. Поговорите с ней
+S;main;n_keeper;nmain;nmain:2,!nmain:3,!nmain:31,@ntb1;nmain:3|nmain:31;ntb100cr_zathrian@ntb100ar_dalish_camp;Поговорите с Хранителем клана
+# ---- The forest: the path inward is closed by a barrier (heart_path 0 or the trigger's 10); the
+# talking oak (west) and the hermit (east) each give a way through it (27 HAS_WAY_THROUGH_FOREST).
+S;main;n_fog;nmain;nmain:3,!hpath:0,!nmain:10,!nmain:27,!nmain:33,!nmain:34,!nmain:32,!lady:1,!@ntb3;hpath:0|nmain:10|nmain:27|nmain:33;ntb210ip_heart_path@ntb210ar_brecilian_forestne;Хранитель просил найти в лесу Бешеного Клыка. Идите в лес и ищите тропу в его глубь, гид ведёт к ней
+S;main;n_way;nmain;hpath:0|nmain:10,!nmain:27,!nmain:33,!nmain:34,!nmain:32,!goak:0,!goak:6,!goak:8,!goak:10,!goak:4,!hermit:0,!hermit:13,!hermit:14,!@ntb3;nmain:27|goak:0|hermit:0|hermit:13|hermit:14;ntb210cr_hermit@ntb210ar_brecilian_forestne,ntb210ip_tree_stump@ntb210ar_brecilian_forestne,ntb220cr_grand_oak@ntb200ar_brecilian_forestnw;Тропу в глубь леса закрывает магический барьер. Ищите в лесу тех, кто знает, как через него пройти
+S;main;n_acorn;goak;goak:0,!goak:6,!goak:8,!goak:10,!goak:5,!goak:4,!nmain:27;goak:6|goak:8|goak:10|goak:5|goak:4|nmain:27;ntb210cr_hermit@ntb210ar_brecilian_forestne,ntb210ip_tree_stump@ntb210ar_brecilian_forestne;Добудьте у отшельника украденный желудь Великого Дуба. Отшельник живёт в восточной части леса
+S;main;n_acorn2;goak;goak:6|goak:8|goak:10|goak:7,!goak:5,!goak:4,!nmain:27;goak:5|goak:4|nmain:27;ntb220cr_grand_oak@ntb200ar_brecilian_forestnw;Желудь у вас. Отнесите его Великому Дубу в западную часть леса
+S;main;n_killoak;hermit;hermit:0|hermit:14,!goak:4,!goak:5,!nmain:27;goak:4|goak:5|nmain:27;ntb220cr_grand_oak@ntb200ar_brecilian_forestnw;Отшельник просил убить Великий Дуб. Если решите это сделать, Великий Дуб в западной части леса
+S;main;n_hermitback;hermit;goak:4|hermit:43,!nmain:27;nmain:27;ntb210cr_hermit@ntb210ar_brecilian_forestne,ntb210ip_tree_stump@ntb210ar_brecilian_forestne;Вернитесь к отшельнику в восточную часть леса
+S;main;n_pelt;hermit;hermit:13,!hermit:38,!nmain:27;hermit:38|nmain:27;ntb210cr_hermit@ntb210ar_brecilian_forestne,ntb210ip_tree_stump@ntb210ar_brecilian_forestne;Отшельник просит шкуру вервольфа: её можно снять с убитого вервольфа. Принесите шкуру отшельнику
+S;main;n_through;nmain;nmain:27,!nmain:33,!nmain:34,!nmain:32,!lady:1,!@ntb3;nmain:33|nmain:34;ntb210ip_heart_path@ntb210ar_brecilian_forestne;Теперь барьер вас пропустит. Пройдите сквозь него
+S;main;n_ruins;nmain;nmain:33,!nmain:34,!nmain:32,!lady:1,!@ntb3;nmain:34;ntb230ip_se_to_ruins@ntb210ar_brecilian_forestne;Идите по тропе за барьером ко входу в руины
+# ---- The ruins: down through the upper level (the shortcut door to the lair is barred from the
+# other side), the lower level to the water that leads into the lair.
+S;main;n_top;nmain;nmain:34,!nmain:32,!lady:1,!nmain:13,!nmain:14,!nmain:17,@ntb310;-;ntb310ip_top_to_undead@ntb310ar_top_level;Пройдите верхний ярус руин до спуска на нижний ярус
+S;main;n_undead;nmain;!nmain:32,!lady:1,!nmain:13,!nmain:14,!nmain:17,@ntb330;-;ntb330ip_undead_to_werewolf@ntb330ar_lair_of_the_undead;Пройдите нижний ярус до воды в его дальней части: по ней путь дальше
+S;main;n_lair;ntalk;!ntalk:10,!nmain:32,!lady:1,@ntb340;ntalk:10|lady:1|nmain:32;ntb230cr_gatekeeper@ntb340ar_lair_of_werewolves;Идите вглубь логова
+# ---- The werewolves' way: the Lady wants the Keeper brought (lady 1); the meeting is a scene
+# (lady 8, ntb000pt_main.ncs), its ends 14 (the Keeper's sacrifice), 17 (the Keeper killed), 13.
+S;main;n_bring;lady;lady:1,!lady:8,!nmain:14,!nmain:17,!nmain:32,!nmain:13,!nmain:22,!nmain:23,!nmain:24;lady:8|nmain:14|nmain:17|nmain:13;ntb100cr_zathrian@ntb310ar_top_level,ntb100cr_zathrian@ntb100ar_dalish_camp;Хозяйка Леса просит привести к ней Хранителя Затриана. Выйдите из логова через дверь наверху длинной лестницы и идите за Хранителем
+S;main;n_tell;nmain;nmain:14,!nmain:0,!nmain:20;nmain:0|nmain:20;ntb100cr_lanaya@ntb100ar_dalish_camp;Вернитесь в лагерь долийцев и поговорите с Ланайей
+S;main;n_lanaya;nmain;nmain:17,!nmain:0,!nmain:20,!nmain:14;nmain:0|nmain:20;ntb100cr_lanaya@ntb100ar_dalish_camp;Отнесите сердце Бешеного Клыка Ланайе в лагерь долийцев
+S;main;n_wolves;nmain;nmain:11|nmain:12,!nmain:16,!nmain:13;nmain:16|nmain:13;ntb100cr_zathrian@ntb100ar_dalish_camp;Вы на стороне вервольфов. Идите в лагерь долийцев
+# ---- The elves' way: the white wolf's heart to the Keeper (32 -> 0 / 20).
+S;main;n_heart;nmain;nmain:32,!nmain:0,!nmain:20,!nmain:17,!nmain:14;nmain:0|nmain:20;ntb100cr_zathrian@ntb100ar_dalish_camp;Отнесите сердце Бешеного Клыка Хранителю Затриану в лагерь долийцев
+S;main;n_end;nmain;nmain:0|nmain:13|nmain:16|nmain:20;-;-;Дела в Бресилианском лесу закончены. Дальше путь лежит по карте мира, задания в журнале подскажут куда
+
+# ---- Side in the camp: the halla keeper, the craftsman's ironbark, the young hunter, the worried
+# hunter whose wife is in the forest, the wounded hunter in the west forest.
+S;side;s_sarel;ntalk;!ntalk:6,@ntb100;ntalk:6;ntb100cr_sarel@ntb100ar_dalish_camp;У большого костра сидит сказитель клана. Его можно послушать
+S;side;s_elora0;ntalk;!ntalk:7,@ntb100;ntalk:7;ntb100cr_elora@ntb100ar_dalish_camp;У загона с галлами стоит пастушка. С ней можно поговорить
+S;side;s_halla;elora;elora:1,!elora:3,!elora:6,!elora:7;elora:3|elora:6|elora:7;ntb100cr_halla_wounded@ntb100ar_dalish_camp,ntb100cr_elora@ntb100ar_dalish_camp;Осмотрите больную галлу в загоне. Поможет навык выживания
+S;side;s_var0;ntalk;!ntalk:8,@ntb100;ntalk:8;ntb100cr_varathorn@ntb100ar_dalish_camp;У своей повозки стоит мастер, он торгует оружием и доспехами. С ним можно поговорить
+S;side;s_iron1;varath;varath:3,!varath:16,!varath:4,!varath:5,!varath:10,!varath:12;varath:16|varath:4|varath:5|varath:10|varath:12;ntb200ip_ironbark@ntb200ar_brecilian_forestnw;Железная кора лежит на поваленном дереве в западной части леса. Возьмите её
+S;side;s_iron2;varath;varath:16|varath:4,!varath:5,!varath:12,!varath:10;varath:5|varath:12|varath:10;ntb100cr_varathorn@ntb100ar_dalish_camp;Отнесите железную кору Вараторну в лагерь
+S;side;s_cammen0;ntalk;!ntalk:1,@ntb100;ntalk:1;ntb100cr_cammen@ntb100ar_dalish_camp;У костра сидит молодой эльф. С ним можно поговорить
+S;side;s_gheyna;cammen;cammen:5,!cammen:14,!cammen:15,!cammen:16,!cammen:17,!cammen:3,!cammen:4;cammen:14|cammen:15|cammen:16|cammen:17|cammen:3|cammen:4;ntb100cr_gheyna@ntb100ar_dalish_camp;Поговорите с Гейной о Каммене
+S;side;s_cammen2;cammen;cammen:16|cammen:17,!cammen:4,!cammen:31,!cammen:3,!cammen:29;cammen:4|cammen:31|cammen:3|cammen:29;ntb100cr_cammen@ntb100ar_dalish_camp;Вернитесь к Каммену
+S;side;s_pelt;cammen;cammen:6,!cammen:24,!cammen:25,!cammen:34;cammen:24|cammen:25|cammen:34;ntb100cr_cammen@ntb100ar_dalish_camp;Добудьте волчью шкуру и отнесите её Каммену
+S;side;s_athras0;ntalk;!ntalk:9,!danyla:7,!danyla:11,@ntb100;ntalk:9|danyla:7|danyla:11;ntb100cr_athras@ntb100ar_dalish_camp;В лагере стоит встревоженный охотник. С ним можно поговорить
+S;side;s_danyla;danyla;danyla:7|danyla:11,!danyla:0,!danyla:9,!danyla:3,!danyla:4,!danyla:14,!danyla:18;danyla:0|danyla:9|danyla:3|danyla:4|danyla:14|danyla:18;ntb220cr_danyla@ntb210ar_brecilian_forestne;Атрас просил найти его жену Даниэллу. Ищите в восточной части леса
+S;side;s_athras;danyla;danyla:0|danyla:4,!danyla:3,!danyla:16,!danyla:5,!danyla:6,!danyla:14,!danyla:17;danyla:3|danyla:16|danyla:5|danyla:6|danyla:14|danyla:17;ntb100cr_athras@ntb100ar_dalish_camp;Вернитесь к Атрасу в лагерь долийцев
+S;side;s_deygan;deygan;!deygan:4,!deygan:10,!deygan:18,!deygan:2,!deygan:0,!deygan:1,@ntb200;deygan:4|deygan:10|deygan:18|deygan:2|deygan:0|deygan:1;ntb200cr_deygan@ntb200ar_brecilian_forestnw;У тропы в западной части леса кто-то лежит. Подойдите к нему
+S;side;s_deygan2;deygan;deygan:4|deygan:10,!deygan:0,!deygan:1,!deygan:2,!deygan:28,!deygan:23;deygan:0|deygan:1|deygan:2|deygan:28|deygan:23;ntb100cr_mithra@ntb100ar_dalish_camp;Доставьте охотника в лагерь долийцев, к часовой у входа
+# ---- Side in the forest: the three Tevinter gravestones (The Mage's Treasure: the east one
+# starts it, ntb210ip_revstart; the one by the ruins path ntb210ip_tombstone2; the west one), the
+# Mages' Collective's maleficars, the Crows' signal arrow.
+S;side;s_rev1;rev;!rev:1,!rev:8,@ntb2;rev:1|rev:8;ntb210ip_tombstone@ntb210ar_brecilian_forestne;В восточной части леса, у разрушенных стен, стоит надгробие. Осмотрите его
+S;side;s_rev2;rev;rev:0,!rev:3,!rev:8;rev:3|rev:8;ntb210ip_tombstone2@ntb210ar_brecilian_forestne;Ещё одно надгробие стоит у тропы к руинам, за магическим барьером. Осмотрите его
+S;side;s_rev3;rev;rev:0,!rev:4,!rev:8;rev:4|rev:8;ntb200ip_tombstone@ntb200ar_brecilian_forestnw;Ещё одно надгробие стоит в западной части леса. Осмотрите его
+S;side;s_killer;killer;killer:1,!killer:2,!killer:3;killer:2|killer:3;lite_mage_killer@ntb210ar_brecilian_forestne;Малефикары, о которых просило сообщество магов, в восточной части леса, у старого алтаря
+S;side;s_terms;terms;terms:1,!terms:10,!terms:2,!terms:3;terms:10|terms:2|terms:3;liteip_rogue_message@ntb200ar_brecilian_forestnw;Место для пуска сигнальной стрелы в западной части леса
+# ---- Side in the lower ruins: the clay tablet and the ritual at the fountain and altar (the
+# order from IGN 283: HYPOTHESIS until seen), the soul stone (phylactery) to the stone altar.
+S;side;r_tablet;ritual;!ritual:16,!ritual:4,@ntb330;ritual:16|ritual:4;ntb330wp_tablet@ntb330ar_lair_of_the_undead;В саркофаге боковой комнаты большого зала лежит глиняная табличка. Возьмите её
+S;side;r_ritual;ritual;ritual:16,!ritual:4;ritual:4;ntb330ip_fountain@ntb330ar_lair_of_the_undead;Обряд с таблички: у фонтана возьмите кувшин с водой. На алтаре у стены поставьте кувшин, преклоните колени и помолитесь, отпейте глоток и заберите кувшин. Вернитесь к фонтану и вылейте остаток воды
+S;side;r_phyl;phyl;phyl:1,!phyl:5,!phyl:0;phyl:5|phyl:0;ntb330ip_phylactery_altar@ntb330ar_lair_of_the_undead;Положите Камень души на каменный алтарь, чтобы освободить Сущность

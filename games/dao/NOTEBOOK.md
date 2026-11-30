@@ -1270,6 +1270,45 @@ Status is one of: to do, in progress, done, blocked (with the reason).
       tower floor by floor Задания name the next stairs; on floor 4 "Идите по коридору четвёртого
       этажа к одинокой двери ..."; in the Fade Задания start with "Гид Тени" as before; after waking
       "Шаг выполнен. Дальше: Обыщите тело Ниалла ...". Claude reads the log afterwards.
+  - Location guide v6, goal 4 of ЦЕЛИ.txt (2026-11-30, game closed): the Brecilian Forest (module
+    ntb: the Dalish camp ntb100, the west forest ntb200, the east forest ntb210, the ruins' upper level
+    ntb310 and lower level ntb330, the werewolves' lair ntb340).
+    - Main steps (21), both endings: the sentry (ntb000pt_main 2), the Keeper (3 TOLD_TO_FIND_HEART),
+      the path inward to the barrier (ntb210ip_heart_path; heart_path 0 or the trigger's 10), who knows
+      a way through (the hermit, his stump, the Grand Oak), the oak's acorn (grand_oak 0 -> 6/8/10 ->
+      5), the hermit's way (hermit 0/14 kill the oak -> grand_oak 4 / hermit 43 -> back to him; or
+      hermit 13 the werewolf pelt -> 38), through the barrier (27 HAS_WAY -> 33), the ruins' entrance
+      (34), down the upper level, the lower level to the water, into the lair (talked_to 10), then the
+      werewolves' way: the Lady's request (lady 1) -> bring the Keeper (lady 8, ntb000pt_main.ncs) ->
+      14 sacrifice -> Lanaya in the camp, or 17 -> the heart to Lanaya, or 11/12 -> the camp; the
+      elves' way: 32 the white wolf's heart -> the Keeper in the camp; the end (0 / 13 / 16 / 20).
+    - Side (26): the storyteller, the halla keeper and the sick halla (elora 1), the craftsman and
+      the ironbark (varathorn 3 [+ntb200ip_ironbark], 16/4 [+ntb100cr_varathorn]), Cammen (5
+      [+ntb100cr_gheyna], 16/17, 6 the pelt), Athras and Danyla (danyla 7/11 [+ntb220cr_danyla, placed
+      in ntb210], 0/4 [+ntb100cr_athras]), Deygan (found, to the sentry), the three gravestones of The
+      Mage's Treasure (ntb210ip_tombstone owns ntb210ip_revstart: ENCOUNTER1; ntb210ip_tombstone2 owns
+      ntb210ip_tombstone: ENCOUNTER2; ntb200ip_tombstone: ENCOUNTER3; steps.txt D lines), the Mages'
+      Collective's maleficars, the Crows' signal arrow (lite_rogue_terms 1 [+liteip_rogue_message],
+      west forest), the clay tablet and the ritual (IGN 283 order: HYPOTHESIS), the soul stone.
+    - HYPOTHESIS: the hermit (ntb210cr_hermit is not Active in the .are; the step also names his
+      stump ntb210ip_tree_stump), the ruins entrance ntb230ip_se_to_ruins (not Active in the .are
+      either, opens after the barrier), where the Keeper stands when the Lady asks for him (IGN: in the
+      upper ruins; the step names the camp as the fallback target).
+    - Story stages may branch now: a stage line's module "ntb/elves" starts a fresh run of flags
+      (tools\locsim.py, reachcheck.py), so both endings run through the simulator.
+    - tools\plotinfo.py: PLOTINFO_TEXT=<n> prints longer journal texts.
+    - Checks, all passing 2026-11-30 (exit code 0): coverage.py ntb (pages 105-107, 109-111, 113-115,
+      117-119, 121-123, 125-128, 252, 258, 268, 275, 283, 294: 59 mentions, skips in "Location guide
+      coverage skips"); assistcheck.py ntb; stagecheck.py ntb (20 stage flags with setters); locsim.py
+      ntb (23 stages, both endings); reachcheck.py ntb (49 targets). Redcliffe, Ostagar, Lothering, the
+      Circle Tower: all their checks pass again.
+    - Live checks not run (game closed): locsim_live.py, dev plan to the loaded targets.
+    - Built and installed with the game closed; Dragon Age II builds.
+    - Player test plan (when the party reaches the Dalish camp): at the entrance Задания "У входа в
+      лагерь долийцев стоит часовая"; after the Keeper "Хранитель просил найти в лесу Бешеного Клыка
+      ..." and End leads out of the camp into the forest; at the barrier Задания name the hermit or the
+      Grand Oak; Новые задания in the camp: the storyteller, the halla keeper, the craftsman, the
+      young elf, the worried hunter. Claude reads the log afterwards.
     - Player test 2026-11-30 00:21-00:25: Murdock's talk done, "Шаг выполнен. Дальше: Поговорите с
       кузнецом Оуэном ..." heard, but with "Сейчас дорогу туда не найти": the way into the smithy is
       the door placeable arl100ip_door_owen (index L line), a locked door is kind "object", and
@@ -1430,6 +1469,43 @@ coverage.py and assistcheck.py leave their tags out.
 - skip cir shambling: shambling corpses are enemies (Враги); cir200ip_shambling_door is a scene door
 - skip cir rage: rage abominations are enemies (Враги)
 - skip cir foreshadow: what the fourth summoning calls up (c_summ4 does not name it)
+
+Brecilian Forest (ntb), goal 4:
+- skip ntb forest: the exits between the camp, the forest halves and the ruins; the guide's routes go through them
+- skip ntb northeast: an exit between the forest halves, see forest
+- skip ntb southeast: an exit between the forest halves, see forest
+- skip ntb dragon: the dragon in the upper ruins is a fight (Враги), never named before
+- skip ntb door: ruin doors open by themselves or by the steps' routes; the secret doors and trap doors are scenery the scanner lists
+- skip ntb skeletons: ntb330ip_door_skeletons is a door the skeletons come out of, a fight
+- skip ntb elven: the elven hunters at the wounded hunter's place come with s_deygan2's scene
+- skip ntb treasure: the dragon's hoard (gen_ip_treasure_pile) is loot (Добыча)
+- skip ntb chest: chests are loot (Добыча); Lanaya's chest is the keeper's own, opening it angers her
+- skip ntb elf: the camp's children and adults are ambient
+- skip ntb skeleton: skeletons are enemies (Враги)
+- skip ntb spider: enemies (Враги)
+- skip ntb sylvan: wild sylvans are enemies (Враги); the Grand Oak is n_way / n_acorn2 / n_killoak
+- skip ntb trap: fire traps in the ruins; the scanner and the rogue's skills handle them
+- skip ntb swiftrunner: the werewolf leader meets you by himself on the forest paths and in the lair (scenes)
+- skip ntb fanged: enemies (Враги)
+- skip ntb arcane: the arcane horror is an enemy (Враги)
+- skip ntb horror: see arcane
+- skip ntb sarel: ntb100cr_elf_*_sarel are the listeners at his fire; the storyteller himself is s_sarel
+- skip ntb great: great bears are enemies (Враги)
+- skip ntb lady: the Lady of the Forest meets you in a scene after the lair's guards (n_lair); she is named only after that (n_bring)
+- skip ntb giant: giant spiders are enemies (Враги)
+- skip ntb shambling: enemies (Враги)
+- skip ntb blight: blight wolves are enemies (Враги)
+- skip ntb rabid: rabid werewolves are enemies (Враги)
+- skip ntb hurlock: enemies (Враги)
+- skip ntb poisonous: poisonous spiders are enemies (Враги)
+- skip ntb archers: ntb330ip_door_archers is a door the archers come out of, a fight
+- skip ntb shade: the shades of the forest campsite and the ruins are fights that start by themselves
+- skip ntb archer: enemies (Враги)
+- skip ntb devouring: enemies (Враги)
+- skip ntb revenant: the revenants come out of the gravestones (s_rev1-3) and the ruins; fights, never named before
+- skip ntb barrel: loot (Добыча)
+- skip ntb andraste: Andraste's Grace is a gift flower the scanner lists as loot
+- skip ntb black: black bears are enemies (Враги)
 
 Lothering (lot):
 - skip lot bandit: the road bandits stop the party by themselves at the entrance (a scene); the three gangs to the north are the l_bandits2 markers

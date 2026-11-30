@@ -1,6 +1,8 @@
 # Story stages of the location guides (tools\locsim.py, locsim_live.py, stagecheck.py).
 #   T;<module>;<stage name>;<area resref>;<flags set at this stage, comma>;<main steps open, space>
 #   Flags add up from stage to stage within a module. Aliases are locguide.txt P names.
+#   <module>/<branch> ("ntb/elves") starts a separate run of the same module: its flags start
+#   empty again, for the other ending of a story.
 
 T;arl;arrival;arl100ar_redcliffe_village;eamon:0,eamon:9,eamon:14;tomas
 T;arl;after Tomas;arl110ar_chantry;prep:0;teagan
@@ -64,3 +66,26 @@ T;cir;Harrowing chamber;cir240ar_tower_harrowing;circle:15;c_fight
 T;cir;the fight over;cir240ar_tower_harrowing;circle:36;c_irving
 T;cir;mages saved;cir240ar_tower_harrowing;circle:5,circle:2;c_end
 T;cir;back at the docks;cir100ar_docks;;c_end
+T;ntb;camp arrival;ntb100ar_dalish_camp;nmain:30;n_mithra
+T;ntb;to the Keeper;ntb100ar_dalish_camp;nmain:2;n_keeper
+T;ntb;sent into the forest;ntb100ar_dalish_camp;nmain:3;n_fog
+T;ntb;west forest;ntb200ar_brecilian_forestnw;;n_fog
+T;ntb;the barrier;ntb210ar_brecilian_forestne;hpath:0;n_way
+T;ntb;the oak's request;ntb200ar_brecilian_forestnw;goak:0;n_acorn
+T;ntb;the acorn got;ntb210ar_brecilian_forestne;goak:6;n_acorn2
+T;ntb;a way through;ntb200ar_brecilian_forestnw;goak:5,nmain:27;n_through
+T;ntb;past the barrier;ntb210ar_brecilian_forestne;nmain:33;n_ruins
+T;ntb;upper ruins;ntb310ar_top_level;nmain:34;n_top
+T;ntb;lower ruins;ntb330ar_lair_of_the_undead;;n_undead
+T;ntb;the lair;ntb340ar_lair_of_werewolves;;n_lair
+T;ntb;the Lady's request;ntb340ar_lair_of_werewolves;ntalk:10,lady:1;n_bring
+T;ntb;the Keeper's sacrifice;ntb340ar_lair_of_werewolves;lady:8,nmain:14;n_tell
+T;ntb;back at the camp;ntb100ar_dalish_camp;;n_tell
+T;ntb;elves cured;ntb100ar_dalish_camp;nmain:20,nmain:0;n_end
+T;ntb/elves;sent into the forest;ntb100ar_dalish_camp;nmain:30,nmain:2,nmain:3;n_fog
+T;ntb/elves;the hermit's request;ntb210ar_brecilian_forestne;hpath:0,hermit:0;n_killoak
+T;ntb/elves;the oak killed;ntb200ar_brecilian_forestnw;goak:4;n_hermitback
+T;ntb/elves;a way through;ntb210ar_brecilian_forestne;nmain:27;n_through
+T;ntb/elves;upper ruins;ntb310ar_top_level;nmain:33,nmain:34;n_top
+T;ntb/elves;the white wolf killed;ntb340ar_lair_of_werewolves;ntalk:10,lady:2,nmain:32;n_heart
+T;ntb/elves;the heart given;ntb100ar_dalish_camp;nmain:0;n_end
