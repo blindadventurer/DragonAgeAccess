@@ -62,6 +62,17 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-04, release v0.5.0 (player: "пора выпустить новый релиз"; chose 0.5.0 and
+  "release at once" over testing first): branch hot-reload-guide fast-forwarded into main
+  and pushed (changelog commit d86c3c8), DAOAccess-0.5.0.zip (SHA-256 c26e1cfc...3951),
+  DA2Access-0.5.0.zip (96096e25...392b), installer 1.4 rebuilt (ed8ce0c7...f9c9), normal
+  release, title "0.5.0 (тестовая версия)". Proven the same evening: releases/latest
+  redirects to v0.5.0 and the three downloaded assets match these hashes. Released while
+  navigation in Dragon Age II, the location guides after Redcliffe, tactics, item destroy,
+  lock states and the use watch are NOT tested in a game. Found while checking the zips:
+  lib\prism-x86\prism.dll (in git since the first commit and in every release) holds a
+  build path with the Windows user name (a highway targets.cc source path); against the
+  publishing rules, not fixed yet.
 - 2026-12-04 (tester: objects in the Redcliffe chantry would not respond; Origins): the
   tester's log showed walks arriving and locked chests, a crate and a bookshelf answering
   nothing. Now the scanner tells what the game's lock check allows ("заперто, можно вскрыть /
