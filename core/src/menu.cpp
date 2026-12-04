@@ -495,6 +495,9 @@ void AddPartyCandidates(void* movie, std::vector<Item>& items) {
 // same text again within 4 s is said once (several floaties can show one line).
 // The last floating texts with their tick, for FloatySince (scan_internal.h).
 std::vector<std::pair<std::wstring, DWORD>> g_floaties;
+// Tick of the last thing the game showed on its own: a floating text with words or a
+// passive alert (Кодекс обновлен, Предметы получены). The scanner's use watch reads it.
+DWORD g_noticeAt = 0;
 void RememberFloaty(const std::wstring& text, DWORD now) {
     g_floaties.push_back({text, now});
     if (g_floaties.size() > 32) g_floaties.erase(g_floaties.begin());
@@ -518,11 +521,14 @@ void SpeakFloaties(void* movie, DWORD now) {
         for (size_t i = 3; i < f.size(); ++i) text += L" " + f[i];
         bool letters = false;
         for (wchar_t c : text) letters = letters || iswalpha(c) || (c >= 0x400 && c <= 0x4FF);
-        bool spoken = letters && style != L"1" && style != L"2";
+        // "undefined": a floating text shown with no text (13 times in a tester's log,
+        // 2026-11-22..12-03, spoken as the English word).
+        bool spoken = letters && style != L"1" && style != L"2" && text != L"undefined";
         auto it = s_saidAt.find(text);
         if (spoken && it != s_saidAt.end() && (int)(now - it->second) < 4000) spoken = false;
         LogLine(L"floaty style " + style + L" id " + f[1] + L" \"" + text + L"\"" + (spoken ? L"" : L" (not spoken)"));
         RememberFloaty(text, now);
+        if (letters && style != L"1" && style != L"2") g_noticeAt = now;
         if (!spoken) continue;
         s_saidAt[text] = now;
         Speak(text, false);
@@ -720,6 +726,7 @@ std::wstring Describe(const MovieState& st, size_t idx) {
             s += L", список, " + it.value;
     }
     else if (it.kind == L"chooser") s += L": " + it.value;
+    else if (it.kind == L"tactic") s = it.label;  // its value is the rule's place (SpeakItem)
     else if (it.kind == L"member") {
         s += it.value.compare(0, 2, L"in") == 0 ? L", в отряде" : it.value.compare(0, 3, L"out") == 0 ? L", не в отряде" : L"";
         if (it.value.find(L"locked") != std::wstring::npos) s += L", закреплён сюжетом";
@@ -759,12 +766,41 @@ std::wstring Describe(const MovieState& st, size_t idx) {
 
 std::wstring PositionSuffix(const MovieState& st, size_t idx);
 
+// Origins tactics rule part (agent A.TacticLine): value "<rule>|<rules>|<on>|<part>".
+struct TacPart {
+    int row = 0, total = 0;
+    bool on = false;
+    wchar_t part = 0;  // c condition, a action, t on/off
+};
+
+bool ParseTactic(const Item& it, TacPart& t) {
+    if (it.kind != L"tactic") return false;
+    auto f = Split(it.value, L'|');
+    if (f.size() < 4 || f[3].empty()) return false;
+    t.row = _wtoi(f[0].c_str());
+    t.total = _wtoi(f[1].c_str());
+    t.on = f[2] == L"1";
+    t.part = f[3][0];
+    return true;
+}
+
+std::wstring ParentPath(const std::wstring& path) {
+    size_t d = path.rfind(L'.');
+    return d == std::wstring::npos ? path : path.substr(0, d);
+}
+
 void SpeakItem(const MovieState& st, size_t idx, const wchar_t* why, bool interrupt = true) {
     const Item& it = st.items[idx];
+    std::wstring before = g_curPath;
     g_curIndex = idx;
     g_curPath = it.path;
     g_curSpoken = Describe(st, idx);
     std::wstring say = g_curSpoken + PositionSuffix(st, idx);
+    // A tactics rule entered from outside it: its number first ("Правило 3 из 8.").
+    TacPart tp;
+    if (ParseTactic(it, tp) && ParentPath(before) != ParentPath(it.path))
+        say = L"Правило " + std::to_wstring(tp.row) + L" из " + std::to_wstring(tp.total) +
+              (tp.on || tp.part == L't' ? L"" : L", выключено") + L". " + say;
     // What is in an input field (an e-mail address typed for the EA sign-in) is
     // spoken but never logged; a password field says only its length.
     bool secret = it.kind == L"edit" && !it.label.empty();
@@ -865,6 +901,7 @@ void AnnouncePassive(void* movie, MovieState& st) {
         // (spoken aloud, log 2026-11-24 03:00:04).
         if (st.passive.count(key) || it.label.empty() || it.label == L"undefined") continue;
         LogLine(L"passive " + st.file + L" \"" + it.label + L"\"");
+        g_noticeAt = GetTickCount();
         // An items alert (agent value "3|<token>") says only "Предметы получены" and
         // its catalogue entry holds no names (log 2026-11-22 00:07:22). The names are
         // the backpack's items marked newly acquired (agent NewItems), each said once.
@@ -1072,9 +1109,43 @@ std::vector<std::wstring> SiblingChains(const MovieState& st, const std::wstring
     return v;
 }
 
+// Origins tactics pickers (tactics.gfx ConditionPicker, ActionPicker): columns of
+// PickerEntry buttons, each column shown once the one before it has a choice.
+// Condition: target, then its kind (Здоровье, Статус...), then the condition; action:
+// the action, then the ability, mode or item it uses.
+const wchar_t* const kTacCols[] = {L"TargetCategoryTabs_mc", L"ConditionCategoryTabs_mc", L"ConditionsWindow_mc",
+                                   L"ActionCategoryTabs_mc", L"ActionsWindow_mc"};
+const wchar_t* const kTacColNames[] = {L"Цель", L"Категория", L"Условие", L"Действие", L"Вариант"};
+constexpr int kTacColCount = 5;
+
+int TacColumnOf(const MovieState& st, const Item& it) {
+    if (st.file != L"Tactics" || !IsWidget(it) || it.kind == L"tactic") return -1;
+    for (int c = 0; c < kTacColCount; ++c)
+        if (it.path.find(std::wstring(L".") + kTacCols[c] + L".") != std::wstring::npos) return c;
+    return -1;
+}
+
+std::vector<size_t> TacColumn(const MovieState& st, int col) {
+    std::vector<size_t> v;
+    for (size_t i = 0; i < st.items.size(); ++i)
+        if (TacColumnOf(st, st.items[i]) == col) v.push_back(i);
+    return v;
+}
+
+bool TacPickerOpen(const MovieState& st) {
+    for (const Item& it : st.items)
+        if (TacColumnOf(st, it) >= 0) return true;
+    return false;
+}
+
 // ", 3 из 12" (place in the section) or ", 2 из 4" (place in a skill chain).
 std::wstring PositionSuffix(const MovieState& st, size_t idx) {
     const Item& it = st.items[idx];
+    if (TacColumnOf(st, it) >= 0) {  // place in its picker column
+        auto col = TacColumn(st, TacColumnOf(st, it));
+        size_t p = std::find(col.begin(), col.end(), idx) - col.begin();
+        if (p < col.size()) return L", " + std::to_wstring(p + 1) + L" из " + std::to_wstring(col.size());
+    }
     if (it.listTotal > 0 && it.listIdx >= 0)
         return L", " + std::to_wstring(it.listIdx + 1) + L" из " + std::to_wstring(it.listTotal);
     if (!it.treeWords.empty()) return L", " + it.treeWords;  // "2 из 6, улучшений 2" / "улучшение 1 из 2"
@@ -1325,6 +1396,228 @@ void JumpLearnable(void* movie, const MovieState& st, int dir) {
     MoveTo(movie, st, found, dir > 0 ? L"learnable-next" : L"learnable-prev");
 }
 
+// ---------------------------------------------------------------- tactics (Origins)
+// Testers found the tactics screen badly adapted (2026-12-04): a rule was four loose
+// items ("1", condition, check box, action) and its pickers three columns sliding out
+// one after another. Player's choice the same day: a rule is a row. Up/Down go from
+// rule to rule on the same part, Left/Right along the parts of the rule (condition,
+// action, on/off), Ctrl+Up/Down move the rule; Enter on the condition or action opens
+// the game's picker, whose columns are walked one at a time (Up/Down in a column,
+// Enter chooses and goes to the next column, Left/Right between columns, Backspace
+// closes it unchanged).
+
+int PartRank(wchar_t p) { return p == L'c' ? 0 : p == L'a' ? 1 : 2; }
+
+// The item of this rule and part, or SIZE_MAX.
+size_t FindTactic(const MovieState& st, int row, wchar_t part) {
+    for (size_t i = 0; i < st.items.size(); ++i) {
+        TacPart t;
+        if (ParseTactic(st.items[i], t) && t.row == row && t.part == part) return i;
+    }
+    return SIZE_MAX;
+}
+
+// The parts of one rule, condition first.
+std::vector<size_t> TacticRowItems(const MovieState& st, int row) {
+    std::vector<size_t> v;
+    for (size_t i = 0; i < st.items.size(); ++i) {
+        TacPart t;
+        if (ParseTactic(st.items[i], t) && t.row == row) v.push_back(i);
+    }
+    std::stable_sort(v.begin(), v.end(), [&](size_t a, size_t b) {
+        TacPart x, y;
+        ParseTactic(st.items[a], x);
+        ParseTactic(st.items[b], y);
+        return PartRank(x.part) < PartRank(y.part);
+    });
+    return v;
+}
+
+// What the mod waits for after a tactics action: the picker to open (1), the next
+// column or the rule after a choice in a picker (2), the rule after a move (3).
+struct TacPending {
+    int kind = 0;
+    int col = -1;                      // kind 2: the column chosen in (-1: picker cancelled)
+    unsigned serial = 0;               // scan serial at the action
+    DWORD at = 0;
+    std::vector<std::wstring> before;  // kind 2: the next column's entries at the action
+};
+TacPending g_tac;
+int g_tacRow = 0;          // the rule and part whose picker is open, or that was moved
+wchar_t g_tacPart = 0;
+
+void TacWait(MovieState& st, int kind, int col, DWORD now) {
+    g_tac.kind = kind;
+    g_tac.col = col;
+    g_tac.serial = st.scanSerial;
+    g_tac.at = now;
+    g_tac.before.clear();
+    if (kind == 2 && (col == 0 || col == 1 || col == 3))
+        for (size_t i : TacColumn(st, col + 1)) g_tac.before.push_back(st.items[i].path);
+    st.lastScan = 0;  // rescan next frame
+}
+
+// Enter a picker column on its chosen entry (or the first), saying the column's name.
+bool TacEnterColumn(void* movie, const MovieState& st, int col, const std::wstring& intro, const wchar_t* why) {
+    auto v = TacColumn(st, col);
+    if (v.empty()) return false;
+    size_t pick = v.front();
+    for (size_t i : v)
+        if (st.items[i].value == L"1") { pick = i; break; }
+    Speak((intro.empty() ? L"" : intro + L". ") + kTacColNames[col], true);
+    MoveTo(movie, st, pick, why, false);
+    return true;
+}
+
+// Runs before the rest of RunActive on the tactics screen. Returns true when RunActive
+// should stop for this frame: an awaited change is being followed, or the item under
+// the cursor went with it (a closed picker, the rules rebuilt) and must not be
+// replaced by whatever now has its index.
+bool TacticsTick(void* movie, MovieState& st, DWORD now) {
+    if (st.file != L"Tactics" || g_tac.kind == 0) return false;
+    if ((int)(now - g_tac.at) > 2500) {
+        LogLine(L"tactics: wait " + std::to_wstring(g_tac.kind) + L" timed out");
+        g_tac.kind = 0;
+        return false;
+    }
+    bool hold = FindPath(st, g_curPath) == SIZE_MAX;
+    if (st.scanSerial < g_tac.serial + 2) return hold;  // the game builds the new clips over a frame or two
+    bool open = TacPickerOpen(st);
+    if (g_tac.kind == 1) {
+        if (!open) return hold;
+        int col = g_tacPart == L'a' ? 3 : 0;
+        g_tac.kind = 0;
+        LogLine(L"tactics: picker open for rule " + std::to_wstring(g_tacRow));
+        return TacEnterColumn(movie, st, col, g_tacPart == L'a' ? L"Выбор действия" : L"Выбор условия", L"picker-open");
+    }
+    if (g_tac.kind == 2) {
+        if (!open) {
+            size_t i = FindTactic(st, g_tacRow, g_tacPart);
+            if (i == SIZE_MAX) return hold;
+            g_tac.kind = 0;
+            g_curPath.clear();  // spoken with its rule number
+            MoveTo(movie, st, i, g_tac.col < 0 ? L"picker-cancel" : L"picked", g_tac.col >= 0);
+            return true;
+        }
+        if (g_tac.col == 0 || g_tac.col == 1 || g_tac.col == 3) {
+            auto next = TacColumn(st, g_tac.col + 1);
+            if (next.empty()) return hold;
+            std::vector<std::wstring> paths;
+            bool named = true;
+            for (size_t i : next) {
+                paths.push_back(st.items[i].path);
+                if (st.items[i].label.empty()) named = false;
+            }
+            bool fresh = paths != g_tac.before;
+            if (!(fresh && named) && (int)(now - g_tac.at) < 1200) return hold;
+            g_tac.kind = 0;
+            return TacEnterColumn(movie, st, g_tac.col + 1, L"", L"picker-next");
+        }
+        return hold;
+    }
+    if (g_tac.kind == 3) {
+        size_t i = FindTactic(st, g_tacRow, g_tacPart);
+        if (i == SIZE_MAX) return hold;
+        g_tac.kind = 0;
+        // Already spoken at the key ("Правило на месте 3 из 8"): the cursor follows quietly.
+        g_curIndex = i;
+        g_curPath = st.items[i].path;
+        g_curSpoken = Describe(st, i);
+        return true;
+    }
+    return hold;
+}
+
+// Up/Down on a rule: the same part of the rule above or below; past the first or
+// last rule, the item before or after the rules.
+void TacticUpDown(void* movie, const MovieState& st, int dir) {
+    TacPart t;
+    if (!ParseTactic(st.items[g_curIndex], t)) return;
+    size_t to = FindTactic(st, t.row + dir, t.part);
+    if (to == SIZE_MAX) {
+        auto row = TacticRowItems(st, t.row + dir);
+        if (!row.empty()) to = row.front();
+    }
+    if (to == SIZE_MAX) {
+        size_t lo = SIZE_MAX, hi = 0;
+        for (size_t i = 0; i < st.items.size(); ++i)
+            if (st.items[i].kind == L"tactic") { lo = std::min(lo, i); hi = std::max(hi, i); }
+        if (dir < 0 && lo != SIZE_MAX && lo > 0) to = lo - 1;
+        else if (dir > 0 && hi + 1 < st.items.size()) to = hi + 1;
+    }
+    if (to == SIZE_MAX) {
+        Speak(dir > 0 ? L"Конец списка" : L"Начало списка", true);
+        return;
+    }
+    MoveTo(movie, st, to, dir > 0 ? L"rule-down" : L"rule-up");
+}
+
+// Left/Right on a rule: its next or previous part.
+void TacticLeftRight(void* movie, const MovieState& st, int dir) {
+    TacPart t;
+    if (!ParseTactic(st.items[g_curIndex], t)) return;
+    auto row = TacticRowItems(st, t.row);
+    size_t k = std::find(row.begin(), row.end(), g_curIndex) - row.begin();
+    if (k >= row.size()) return;
+    if ((dir > 0 && k + 1 >= row.size()) || (dir < 0 && k == 0)) {
+        Speak(dir > 0 ? L"Конец правила" : L"Начало правила", true);
+        return;
+    }
+    MoveTo(movie, st, row[dir > 0 ? k + 1 : k - 1], dir > 0 ? L"rule-right" : L"rule-left");
+}
+
+// Ctrl+Up / Ctrl+Down on a rule: move it one place (agent A.TacticMove).
+void TacticMove(void* movie, MovieState& st, int dir, DWORD now) {
+    const Item cur = st.items[g_curIndex];
+    TacPart t;
+    if (!ParseTactic(cur, t)) return;
+    std::wstring r;
+    GfxCall(movie, "DAOAccess.TacticMove", {Utf8(cur.path), (double)dir}, &r);
+    LogLine(L"tactic move " + cur.path + L" " + std::to_wstring(dir) + L" -> " + r);
+    if (r.compare(0, 3, L"ok\t") == 0) {
+        auto f = Split(r.substr(3), L'\t');
+        int to = f.empty() ? t.row + dir : _wtoi(f[0].c_str());
+        g_tacRow = to;
+        g_tacPart = t.part;
+        TacWait(st, 3, -1, now);
+        Speak(L"Правило на месте " + std::to_wstring(to) + L" из " + std::to_wstring(t.total), true);
+    } else if (r == L"edge") {
+        Speak(dir > 0 ? L"Правило уже последнее" : L"Правило уже первое", true);
+    } else if (r == L"off") {
+        Speak(L"Тактика персонажа отключена, правила не переставить", true);
+    } else {
+        Speak(L"Не получилось", true);
+    }
+}
+
+// Up/Down/Home/End in an open picker column.
+void TacColumnMove(void* movie, const MovieState& st, int col, int dir, bool toEnd) {
+    auto v = TacColumn(st, col);
+    size_t p = std::find(v.begin(), v.end(), g_curIndex) - v.begin();
+    if (v.empty() || p >= v.size()) return;
+    size_t to;
+    if (toEnd) to = dir > 0 ? v.size() - 1 : 0;
+    else if ((dir > 0 && p + 1 >= v.size()) || (dir < 0 && p == 0)) {
+        Speak(dir > 0 ? L"Конец списка" : L"Начало списка", true);
+        return;
+    } else to = dir > 0 ? p + 1 : p - 1;
+    MoveTo(movie, st, v[to], dir > 0 ? L"column-down" : L"column-up");
+}
+
+// Left/Right in an open picker: the column before or after (shown only once the one
+// before it has a choice).
+void TacColumnSwitch(void* movie, const MovieState& st, int col, int dir) {
+    int first = col >= 3 ? 3 : 0, last = col >= 3 ? 4 : 2;
+    int to = col + dir;
+    if (to < first) { Speak(L"Это первый столбец", true); return; }
+    if (to > last) { Speak(L"Это последний столбец, выберите Enter", true); return; }
+    if (TacColumn(st, to).empty()) {
+        Speak(L"Следующий столбец появится после выбора, нажмите Enter", true);
+        return;
+    }
+    TacEnterColumn(movie, st, to, L"", dir > 0 ? L"column-right" : L"column-left");
+}
+
 // A new screen, or a new scene in the same movie: texts above the first widget
 // (title, a dialog's message), then that widget.
 DWORD g_announceAt = 0;  // when the last screen or scene was announced
@@ -1354,6 +1647,12 @@ void AnnounceScreen(void* movie, const MovieState& st, const wchar_t* why) {
         GfxCall(movie, "DAOAccess.Val", {"Conversation.NPCLine"}, &line);
         LogLine(L"conversation line vo=" + vo + L" \"" + line + L"\"");
         if (vo != L"1" && !line.empty()) Speak(line, spoken++ == 0);
+    }
+    // Tactics: start on the first rule's condition (the texts above it name the
+    // character and the behaviour and preset pickers, reached with Up).
+    if (st.file == L"Tactics") {
+        size_t t = FindTactic(st, 1, L'c');
+        if (t != SIZE_MAX) first = t;
     }
     // Skills screen: start on the first skill.
     if (st.file == L"abilities" && FirstAbility(st) != SIZE_MAX) first = FirstAbility(st);
@@ -1406,6 +1705,12 @@ void AnnounceScreen(void* movie, const MovieState& st, const wchar_t* why) {
     if (sections && !s_hinted) {
         s_hinted = true;
         Speak(L"Разделы: стрелки влево и вправо", false);
+    }
+    static bool s_tacticsHinted = false;  // once per game session
+    if (!s_tacticsHinted && st.file == L"Tactics" && first < st.items.size() && st.items[first].kind == L"tactic") {
+        s_tacticsHinted = true;
+        Speak(L"Правила: стрелки вверх и вниз. Части правила: влево и вправо. Enter меняет, "
+              L"Ctrl со стрелками вверх и вниз переставляет правило", false);
     }
     static bool s_levelHinted = false;  // once per game session
     if (!s_levelHinted && st.file == L"LevelUp") {
@@ -1490,12 +1795,14 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
         g_editPath.clear();
         g_editDonePath.clear();
         g_fieldFocused = false;
+        g_tac.kind = 0;
         g_lastSerial = st.scanSerial;
         g_lastPaths.clear();
         for (const Item& it : st.items) g_lastPaths.insert(it.path);
         AnnounceScreen(movie, st, L"screen");
         return;
     }
+    if (TacticsTick(movie, st, now)) return;
     if (st.scanSerial != g_lastSerial) {
         g_lastSerial = st.scanSerial;
         // A scene change inside the movie (chargen steps): most paths are new.
@@ -1656,6 +1963,37 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
                 Speak(L"Это нельзя положить на панель", true);
         }
     }
+    // Delete on a backpack item (inventory, store): destroy it through the game's own
+    // question "Уничтожить предмет?" (agent A.DestroyItem; testers 2026-12-04 could
+    // not get rid of items: the game offers it only by the radial menu or a drag).
+    static KeyState delKey, backKey;
+    if (KeyFired(delKey, VK_DELETE, false, fg, now) && !st.items.empty()) {
+        const Item& cur = st.items[g_curIndex];
+        if (cur.kind == L"item") {
+            std::wstring r;
+            GfxCall(movie, "DAOAccess.DestroyItem", {Utf8(cur.path)}, &r);
+            LogLine(L"destroy " + cur.path + L" -> " + r);
+            if (r.compare(0, 3, L"ok\t") == 0) {
+                // The question comes as a PopupLayer dialog, read as a new screen.
+            } else if (r == L"indestructible") {
+                Speak(L"Этот предмет нельзя уничтожить", true);
+            } else if (r == L"notbackpack") {
+                Speak(L"Уничтожить можно только предмет из своего рюкзака", true);
+            } else {
+                Speak(L"Не получилось", true);
+            }
+        }
+    }
+    // Backspace in an open tactics picker: close it without a change.
+    if (KeyFired(backKey, VK_BACK, false, fg, now) && st.file == L"Tactics" && TacPickerOpen(st)) {
+        std::wstring r;
+        GfxCall(movie, "DAOAccess.TacticCancel", {}, &r);
+        LogLine(L"tactic picker cancel -> " + r);
+        if (r == L"ok") {
+            Speak(L"Отменено", true);
+            TacWait(st, 2, -1, now);
+        }
+    }
     enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_HOME, K_END, K_ENTER, K_TAB, K_SPACE, K_PGUP, K_PGDN };
     const int vks[] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_HOME, VK_END, VK_RETURN, VK_TAB, VK_SPACE, VK_PRIOR, VK_NEXT};
     for (int k = 0; k <= K_PGDN; ++k) {
@@ -1663,10 +2001,17 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
         if (!KeyFired(g_keys[k], vks[k], repeats, fg, now)) continue;
         size_t n = st.items.size();
         const Item& cur = st.items[g_curIndex];
+        int tcol = TacColumnOf(st, cur);
+        bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
         switch (k) {
         case K_UP:
         case K_DOWN:
-            if (cur.kind == L"ability" && !cur.chain.empty() && (GetAsyncKeyState(VK_CONTROL) & 0x8000))
+            if (cur.kind == L"tactic") {
+                if (ctrlDown) TacticMove(movie, st, k == K_DOWN ? 1 : -1, now);
+                else TacticUpDown(movie, st, k == K_DOWN ? 1 : -1);
+            } else if (tcol >= 0)
+                TacColumnMove(movie, st, tcol, k == K_DOWN ? 1 : -1, false);
+            else if (cur.kind == L"ability" && !cur.chain.empty() && (GetAsyncKeyState(VK_CONTROL) & 0x8000))
                 JumpLearnable(movie, st, k == K_DOWN ? 1 : -1);
             else if (SectionMode(st.file) || cur.kind == L"ability") MoveInSection(movie, st, k == K_DOWN ? 1 : -1);
             else if (k == K_UP) MoveTo(movie, st, g_curIndex > 0 ? g_curIndex - 1 : 0, L"up");
@@ -1680,6 +2025,10 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
             // reached before only through the sections (log 2026-11-24 08:54-08:55).
             if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) {
                 MoveTo(movie, st, k == K_HOME ? 0 : n - 1, k == K_HOME ? L"ctrl-home" : L"ctrl-end");
+                break;
+            }
+            if (tcol >= 0) {  // first / last entry of the picker column
+                TacColumnMove(movie, st, tcol, k == K_END ? 1 : -1, true);
                 break;
             }
             if (cur.listTotal > 0 &&
@@ -1747,7 +2096,11 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
         }
         case K_LEFT:
         case K_RIGHT:
-            if (cur.kind == L"slider" || cur.kind == L"spin") {
+            if (cur.kind == L"tactic") {
+                TacticLeftRight(movie, st, k == K_RIGHT ? 1 : -1);
+            } else if (tcol >= 0) {
+                TacColumnSwitch(movie, st, tcol, k == K_RIGHT ? 1 : -1);
+            } else if (cur.kind == L"slider" || cur.kind == L"spin") {
                 std::wstring r;
                 GfxCall(movie, "DAOAccess.Adjust", {Utf8(cur.path), k == K_RIGHT ? 1.0 : -1.0}, &r);
                 LogLine(L"adjust " + cur.path + L" -> " + r);
@@ -1879,8 +2232,22 @@ void RunActive(void* movie, MovieState& st, DWORD now) {
                 st.lastScan = 0;
                 break;
             }
+            if (tcol >= 0) {  // a tactics picker entry: choose it, then the next column or the rule
+                GfxCall(movie, "DAOAccess.TacticPick", {Utf8(path)}, &r);
+                LogLine(L"tactic pick " + path + L" col " + std::to_wstring(tcol) + L" -> " + r);
+                if (r == L"push" || r == L"again") TacWait(st, 2, tcol, now);
+                else Speak(r == L"disabled" ? L"недоступно" : L"Не получилось", true);
+                break;
+            }
+            TacPart tpress;
+            bool tacticButton = ParseTactic(cur, tpress) && tpress.part != L't';
             bool ok = GfxCall(movie, "DAOAccess.Press", {Utf8(path)}, &r);
             LogLine(L"press " + path + L" -> " + (ok ? r : L"invoke failed"));
+            if (tacticButton && r == L"push") {  // the game opens its condition or action picker
+                g_tacRow = tpress.row;
+                g_tacPart = tpress.part;
+                TacWait(st, 1, -1, now);
+            }
             if (path.find(L"charSelect_mc.NextButton_mc") != std::wstring::npos ||
                 path.find(L"charSelect_mc.PreviousButton_mc") != std::wstring::npos)
                 g_charSwitchAt = now;
@@ -2109,4 +2476,5 @@ bool FloatySince(DWORD since, const std::wstring& word) {
         if ((int)(f.second - since) >= 0 && f.first.find(word) != std::wstring::npos) return true;
     return false;
 }
+DWORD LastNoticeAt() { return g_noticeAt; }
 }  // namespace scan

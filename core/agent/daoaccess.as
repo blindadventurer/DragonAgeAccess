@@ -12,7 +12,7 @@
 //   button  : any clip with SimulateButtonPush, or a plain onRelease handler
 
 var A = new Object();
-A.ver = 42;  // 42: store quantity slider steps (SliderValue without arrows); 41: DA2 attribute rows read their own value, upgrades kept in their ability's chain; 40: floating texts (ambient dialogue, messages over heads, status line); 39: pause in Combat, NewItems (names of received items); 38: DA2 ability trees in chains (ability, then its upgrades), learnable counts; 37: DA2 level-up and journal labels (stats, points, nav icons), only the open ability tree, short multi-line texts by sentence; 36: DA2 list rows by NumEntries and VisibleListIndex; 35: codex names, long texts by paragraph, money alerts, pause state; 34: button labels not listed twice, DA2 ability trees; 33: DA2 attribute rows
+A.ver = 43;  // 43: Origins tactics rules (kind tactic), their pickers and moves, item destroy; 42: store quantity slider steps (SliderValue without arrows); 41: DA2 attribute rows read their own value, upgrades kept in their ability's chain; 40: floating texts (ambient dialogue, messages over heads, status line); 39: pause in Combat, NewItems (names of received items); 38: DA2 ability trees in chains (ability, then its upgrades), learnable counts; 37: DA2 level-up and journal labels (stats, points, nav icons), only the open ability tree, short multi-line texts by sentence; 36: DA2 list rows by NumEntries and VisibleListIndex; 35: codex names, long texts by paragraph, money alerts, pause state; 34: button labels not listed twice, DA2 ability trees; 33: DA2 attribute rows
 _global.DAOAccess = A;
 
 A.Clean = function(s) {
@@ -354,6 +354,17 @@ A.AttrValue = function(c) {
 
 A.Kind = function(c) {
     if (c._name.indexOf("DragArea") >= 0) return "";  // chargen model rotation area
+    // Store: the plot items tab is always disabled there (store.gfx Store.as
+    // PlotItemsTab_mc_init) and read "без подписи, вкладка, недоступно".
+    if (c._name == "PlotItemsTab_mc" && String(_root.Filename).toLowerCase() == "store") return "skip";
+    // Origins tactics rule (tactics.gfx TacticRow): its condition, action and on/off
+    // buttons are the three parts of one rule; its number is the mouse's drag handle
+    // (moving a rule is Ctrl+Up / Ctrl+Down, A.TacticMove).
+    var tr = A.TacticRowOf(c);
+    if (tr != undefined) {
+        if (c == tr.Number_mc) return "skip";
+        return "tactic";
+    }
     if (c.m_oAbility != undefined && A.OtherTree(c)) return "skip";
     // Inventory, store and container items (SharedLibrary.Item): ObjectID, Name,
     // DoubleClickAction (equip / use / take). Equipment slots (EquipSlot).
@@ -510,6 +521,11 @@ A.Line = function(c, kind) {
             value += ", " + (Number(c.PickedEntry) + 1) + " из " + Number(c.NumEntries);
     }
     else if (kind == "toggle" || kind == "tab" || kind == "radio" || kind == "entry") value = (c.SI_ItemSelected == true) ? "1" : "0";
+    if (kind == "tactic") {
+        var tl = A.TacticLine(c);
+        label = tl.label;
+        value = tl.value;
+    }
     if (kind == "item") {
         label = A.StripTags(c.Name);
         value = "";
@@ -611,6 +627,35 @@ A.Line = function(c, kind) {
         if (pid != "" && pid == A.Val("GUI.SelectedChar.ID")) value = "выбран";
         if (Number(A.Val(c.m_sCreatureToken + ".PortraitLevelUp")) == 1)
             value += (value == "" ? "" : ", ") + "можно повысить уровень";
+    }
+    // Origins tactics: the switch for the character's whole tactics (tactics.gfx
+    // AIOnOffButton_mc, a toggle whose caption is a separate text; selected = tactics
+    // off, Tactics.SetTacticsEnabled). Read "без подписи, флажок" 300 times in a
+    // tester's log (2026-12-03).
+    if (c._name == "AIOnOffButton_mc" && _global.Tactics != undefined && typeof(_global.Tactics.SetTacticsEnabled) == "function") {
+        kind = "button";
+        label = "Тактика персонажа " + (_global.Tactics.TacticsEnabled == false ? "выключена" : "включена");
+        value = "";
+    }
+    // Journal quest group (journal.gfx QuestGroupButton: a toggle that shows or hides
+    // the group's quests; the name is its parent's m_sName, Journal.PlotGroups.N.Name).
+    if (label == "" && typeof(c._parent.ShowChildren) == "function" && typeof(c._parent.m_sName) == "string" &&
+        c._parent.m_sName != "" && c == c._parent.Button_mc) {
+        kind = "group";
+        label = A.StripTags(c._parent.m_sName);
+        value = (c.SI_ItemSelected == true) ? "развёрнуто" : "свёрнуто";
+    }
+    // World map: the button that swaps to the other map (worldmap.gfx ToggleMapButton_mc
+    // sends WorldMap.WorldMapSwapMaps; only its tooltip names that map: the name of
+    // WorldMap.SecondaryMap.Type in the worldmaps table, WorldMap.UpdateWorldMap).
+    if (label == "" && c._name == "ToggleMapButton_mc" && _global.WorldMap != undefined &&
+        typeof(_global.WorldMap.GetOtherMap) == "function" && _global._2DA != undefined) {
+        var WEC = _global.ExternalCommands;
+        var W2 = _global._2DA;
+        var wt = Number(WEC.GetValue(_global.WorldMap.GetOtherMap() + ".Type"));
+        var wn = A.StripTags(String(WEC.GetTlkString(Number(WEC.Get2DAValue(W2.TABLE_WORLDMAPS, wt, W2.HASH_NAMESTRREF)),
+                                                     WEC.Get2DAValue(W2.TABLE_WORLDMAPS, wt, W2.HASH_LABEL))));
+        label = "Другая карта" + ((wn != "" && wn != "undefined") ? ": " + wn : "");
     }
     if (label == "") label = A.NameWord(c._name);
     // HTML in labels ("Переключить наборы оружия <b>(/)</b>", test 16:55).
@@ -1664,6 +1709,120 @@ A.EquipAlt = function(path) {
     }
     _global.ExternalCommands.SendMessage("GUI.SelectedChar.EquipItem " + c.ObjectID + " " + slots[1]);
     return "ok\t" + slots[1] + "\t" + A.StripTags(c.Name);
+};
+
+// Destroy a backpack item through the game's own question (inventory.gfx and
+// store.gfx: the radial menu's "destroy" and a drop on IconDestroyDropTarget call
+// ItemUtils.PromptDestroyItem, whose "Уничтожить" sends "GUI.SelectedChar.DropItem
+// <id>"). Allowed where the game allows it (ItemEntry: a Backpack list, and
+// IsIndestructible exactly false; plot items sit in another list). The mouse's
+// cancel returns a dragged item, so no item clip is passed (as the game's own
+// external drop does). Returns "ok\t<name>", or why not: missing, notitem,
+// notbackpack, indestructible, noprompt.
+A.DestroyItem = function(path) {
+    var c = eval(path);
+    if (c == undefined) return "missing";
+    if (A.Kind(c) != "item") return "notitem";
+    if (String(c._parent.ListAttributeName).indexOf("Backpack") == -1) return "notbackpack";
+    if (c.IsIndestructible != false) return "indestructible";
+    var IU = _global.ItemUtils;
+    if (IU == undefined || typeof(IU.PromptDestroyItem) != "function") return "noprompt";
+    IU.PromptDestroyItem(null, c.ObjectID);
+    return "ok\t" + A.StripTags(c.Name);
+};
+
+// Origins tactics (tactics.gfx). A rule is a TacticRow (TacticState, m_nListOrder)
+// holding ConditionButton_mc, ActionButton_mc, OnOffButton_mc and Number_mc (the
+// drag handle). Only with the Origins Tactics class (ShowConditionPicker), so a
+// screen built otherwise keeps the plain reading.
+A.TacticRowOf = function(c) {
+    var r = c._parent;
+    if (r == undefined || r.TacticState == undefined || r.m_nListOrder == undefined || r.m_bIsProxy == true) return undefined;
+    if (typeof(r.RefreshRowState) != "function") return undefined;
+    var T = _global.Tactics;
+    if (T == undefined || typeof(T.ShowConditionPicker) != "function") return undefined;
+    return r;
+};
+
+A.TacticCount = function() {
+    var T = _global.Tactics;
+    var n = Number(T.NumTactics);
+    if (isNaN(n) || n <= 0) n = Number(_global.ExternalCommands.GetNumMembers("GUI.SelectedChar.Tactics.TacticsList"));
+    return n;
+};
+
+// One part of a rule: label "Условие: Враг: Здоровье >= 75 %", "Действие: Атаковать",
+// "Правило включено"; value "<rule 1..>|<rules>|<on 1/0>|<part c, a or t>".
+A.TacticLine = function(c) {
+    var r = A.TacticRowOf(c);
+    var s = r.TacticState;
+    var T = _global.Tactics;
+    var on = (T.TacticsEnabled != false) && (s.Enabled == true || Number(s.Enabled) == 1);
+    var o = new Object();
+    var part = "t";
+    var t = A.Clean(A.FindText(c, 0));
+    if (c == r.ConditionButton_mc) {
+        part = "c";
+        o.label = (Number(s.Target) == 0) ? "Условие не задано" : "Условие: " + t;
+    } else if (c == r.ActionButton_mc) {
+        part = "a";
+        o.label = (Number(s.Command) == 0) ? "Действие не задано" : "Действие: " + t;
+    } else {
+        o.label = (T.TacticsEnabled == false) ? "Правило, тактика персонажа отключена" :
+                  (on ? "Правило включено" : "Правило выключено");
+    }
+    o.value = (Number(r.m_nListOrder) + 1) + "|" + A.TacticCount() + "|" + (on ? "1" : "0") + "|" + part;
+    return o;
+};
+
+// Move a rule one place up (dir -1) or down (1), as the game's drag of its number
+// does (TacticRow.StartDraggingRow / RowOrderDragUpdate / StopDraggingRow):
+// ChangeRowOrder, then Tactics.InvalidateTacticJumps and CommitRowStateChanges.
+// Returns "ok\t<new place 1..>\t<rules>", or edge, off (the character's tactics are
+// switched off: the game disables the drag handles then), missing.
+A.TacticMove = function(path, dir) {
+    var c = eval(path);
+    var r = A.TacticRowOf(c);
+    if (r == undefined) return "missing";
+    var T = _global.Tactics;
+    if (typeof(T.CommitRowStateChanges) != "function" || typeof(r.ChangeRowOrder) != "function") return "missing";
+    if (T.TacticsEnabled == false) return "off";
+    var from = Number(r.m_nListOrder);
+    var n = A.TacticCount();
+    var to = from + Number(dir);
+    if (to < 0 || to >= n) return "edge";
+    r.ChangeRowOrder(r, to);
+    T.InvalidateTacticJumps(from, to);
+    T.CommitRowStateChanges();
+    if (_global.SoundEvents != undefined) _global.ExternalCommands.PlayGUISound(_global.SoundEvents.ST_TACTICS_DRAG_DROP);
+    return "ok\t" + (to + 1) + "\t" + n;
+};
+
+// An entry of the condition or action picker (ConditionPicker / ActionPicker
+// columns of PickerEntry sticky buttons). A click on an unselected entry selects it
+// and runs its OnButtonAction; on the selected one (the rule's current target or
+// condition, preselected by the picker) a click does nothing, so its action is run
+// directly, as its selection does (StickyButton.OnSelected).
+A.TacticPick = function(path) {
+    var c = eval(path);
+    if (c == undefined) return "missing";
+    if (c.enabled == false || c.m_bStickyButtonEnabled == false) return "disabled";
+    if (typeof(c.IsSelected) == "function" && c.IsSelected()) {
+        if (typeof(c.OnButtonAction) != "function") return "none";
+        c.OnButtonAction();
+        return "again";
+    }
+    if (typeof(c.SimulateButtonPush) != "function") return "none";
+    c.SimulateButtonPush();
+    return "push";
+};
+
+// Close the open picker without a change (the overlay click: Tactics.CancelPick).
+A.TacticCancel = function() {
+    var T = _global.Tactics;
+    if (T == undefined || typeof(T.CancelPick) != "function") return "missing";
+    T.CancelPick();
+    return "ok";
 };
 
 // Approval of one companion, as the game's ApprovalBar tooltip gives it

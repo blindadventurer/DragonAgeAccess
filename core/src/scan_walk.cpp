@@ -327,7 +327,8 @@ void WatchWalk(void* movie, DWORD now) {
             SetTarget(id, name);
             Speak(L"Атакую со спины: " + name, true);
         } else {
-            Speak(L"Действие: " + g_target.name, true);
+            Speak(UseVerb(g_target, id) + g_target.name, true);
+            StartUseWatch(g_target, id, p.id, now);
         }
         return true;
     };

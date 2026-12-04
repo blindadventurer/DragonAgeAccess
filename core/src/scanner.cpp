@@ -386,6 +386,7 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
         e.tag = o.tag;
         e.act0 = o.act0;
         e.act1 = o.act1;
+        e.lock = o.lock;
         if (o.dead) e.extra = L"тело";
         add.push_back(e);
         talkable.push_back(o.talk && o.flag7f0 == 0);
@@ -730,6 +731,20 @@ std::wstring KindWord(const Entry& e) {
 // Examine (bookcases, books, statues). Exits (15) and loot (11) say it by kind.
 bool HasAct(const Entry& e, unsigned short a) { return e.act0 == a || e.act1 == a; }
 
+// What the game's own lock check says for the controlled character (RawObject::lock),
+// as a sighted player reads it from the lock cursor: grey with "Не удаётся открыть",
+// or a usable one. 2026-12-04, tester in the Redcliffe chantry: 8 presses on locked
+// chests, each "Заперто, пробую открыть" and then silence.
+std::wstring LockWord(signed char lock) {
+    switch (lock) {
+        case 1: return L", можно вскрыть";
+        case 2: return L", есть ключ";
+        case 3: return L", нужен ключ";
+        case 4: return L", вскрыть может разбойник";
+        default: return L"";
+    }
+}
+
 bool DoorLike(const Entry& e) {
     std::wstring low = Lower(e.name + L" " + e.tag);
     return low.find(L"двер") != std::wstring::npos || low.find(L"door") != std::wstring::npos ||
@@ -746,7 +761,7 @@ std::wstring ActState(const Entry& e) {
     bool door = DoorLike(e);
     bool plural = low.find(L"ворот") != std::wstring::npos;
     const wchar_t* end = !door ? L"о" : plural ? L"ы" : L"а";
-    if (HasAct(e, 3)) return std::wstring(L"заперт") + end;
+    if (HasAct(e, 3)) return std::wstring(L"заперт") + end + LockWord(e.lock);
     if (k == L"loot") return L"";
     if (door && HasAct(e, 1)) return std::wstring(L"закрыт") + end;
     if (door && HasAct(e, 2)) return std::wstring(L"открыт") + end;
@@ -1120,7 +1135,8 @@ bool Refresh(void* movie, DWORD now, Player& p, bool force) {
         for (const Entry& e : g_list)
             lines.push_back(L"  " + e.Key() + L" \"" + e.name + L"\" " + std::to_wstring((int)std::lround(Dist(p, e))) +
                             L" m extra=" + e.extra +
-                            (e.act0 || e.act1 ? L" act=" + std::to_wstring(e.act0) + L"/" + std::to_wstring(e.act1) : L""));
+                            (e.act0 || e.act1 ? L" act=" + std::to_wstring(e.act0) + L"/" + std::to_wstring(e.act1) : L"") +
+                            (e.lock ? L" lock=" + std::to_wstring(e.lock) : L""));
         LogLines(lines);
     } else {
         // Same order; update positions, drop vanished entries, append newcomers.
@@ -1220,6 +1236,109 @@ void WhereNext(void* movie, DWORD now) {
 using namespace scan;
 
 
+namespace scan {
+
+// The verb said on Enter, from the placeable's own action (a locked door was silent:
+// "Вторая дверь", 7 presses, test 2026-11-22 00:4x). A locked one says what the game's
+// lock check allows the controlled character now (read again: the selection may have
+// changed since the list was built).
+std::wstring UseVerb(const Entry& e, unsigned id) {
+    if (HasAct(e, 3)) {
+        RawObject o;
+        signed char lock = id && ReadObject(id, o) ? o.lock : e.lock;
+        switch (lock) {
+            case 1: return L"Вскрываю замок: ";
+            case 2: return L"Открываю ключом: ";
+            case 3: return L"Заперто, нужен ключ: ";
+            case 4: return L"Заперто, вскрыть может разбойник, выберите его: ";
+            default: return L"Заперто, пробую открыть: ";
+        }
+    }
+    if (HasAct(e, 1)) return L"Открываю: ";
+    if (HasAct(e, 2)) return L"Закрываю: ";
+    if (HasAct(e, 11)) return L"Обыскиваю: ";
+    if (HasAct(e, 5)) return L"Использую: ";
+    if (HasAct(e, 6)) return L"Осматриваю: ";
+    if (HasAct(e, 15)) return L"Переход: ";
+    return L"Действие: ";
+}
+
+// After Enter on an object the game may do nothing at all: tester 2026-12-04 in the
+// Redcliffe chantry pressed a crate 3 times ("Обыскиваю") and a bookshelf 5 times
+// ("Осматриваю") and heard nothing more. The watch waits until the controlled
+// character has stood still for a moment; when no screen, conversation, floating text,
+// alert or change of the object came, it says "Ничего не произошло".
+struct UseWatch {
+    unsigned id = 0, player = 0;
+    std::wstring name;
+    DWORD at = 0, stillAt = 0, checkAt = 0, deadline = 0;
+    float x = 0, y = 0;
+    unsigned short act0 = 0, act1 = 0;
+    bool usable = false;
+};
+UseWatch g_useWatch;
+constexpr DWORD kUseQuietMs = 2500, kUseStillMs = 1500, kUseGiveUpMs = 12000;
+
+void StartUseWatch(const Entry& e, unsigned id, const std::wstring& playerId, DWORD now) {
+    g_useWatch.id = 0;
+    if (!id || (!e.act0 && !e.act1) || HasAct(e, 15)) return;  // people, exits: they answer by themselves
+    RawObject o;
+    if (!ReadObject(id, o)) return;
+    if (HasAct(e, 3) && (o.lock == 3 || o.lock == 4)) return;  // the reason is already said
+    UseWatch w;
+    w.id = id;
+    w.player = (unsigned)_wtoi(playerId.c_str());
+    w.name = e.name;
+    w.at = w.stillAt = now;
+    w.checkAt = now + 250;
+    w.deadline = now + kUseGiveUpMs;
+    w.act0 = o.act0;
+    w.act1 = o.act1;
+    w.usable = o.usable;
+    RawObject pl;
+    if (w.player && ReadObject(w.player, pl)) {
+        w.x = pl.x;
+        w.y = pl.y;
+    }
+    g_useWatch = w;
+}
+
+void UseWatchTick(void* movie, DWORD now, bool menuOpen) {
+    UseWatch& w = g_useWatch;
+    if (!w.id || (int)(now - w.checkAt) < 0) return;
+    w.checkAt = now + 250;
+    auto done = [&](const wchar_t* why) {
+        LogLine(L"use watch " + std::to_wstring(w.id) + L" \"" + w.name + L"\": " + why + L" after " +
+                std::to_wstring(now - w.at) + L" ms");
+        w.id = 0;
+    };
+    if (menuOpen) return done(L"screen");
+    if ((int)(LastNoticeAt() - w.at) >= 0 && LastNoticeAt() != 0) return done(L"notice");
+    RawObject o;
+    if (!ReadObject(w.id, o)) return done(L"object gone");
+    if (o.act0 != w.act0 || o.act1 != w.act1 || o.usable != w.usable) return done(L"object changed");
+    std::wstring paused;
+    GfxCall(movie, "DAOAccess.Val", {"Client.Paused"}, &paused);
+    RawObject pl;
+    bool moved = w.player && ReadObject(w.player, pl) && std::hypot(pl.x - w.x, pl.y - w.y) > 0.2;
+    if (moved) {
+        w.x = pl.x;
+        w.y = pl.y;
+    }
+    if (moved || paused == L"1" || paused == L"true") {
+        w.stillAt = now;
+        if ((int)(w.deadline - (now + 3000)) < 0) w.deadline = now + 3000;
+    }
+    if ((int)(now - w.at) >= (int)kUseQuietMs && (int)(now - w.stillAt) >= (int)kUseStillMs) {
+        done(L"nothing");
+        Speak(L"Ничего не произошло", false);
+        return;
+    }
+    if ((int)(now - w.deadline) >= 0) return done(L"gave up");
+}
+
+}  // namespace scan
+
 void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     if (DevMode()) DevPump(movie);  // Claude's questions from the dev server (devserver.h)
     HWND fg = GetForegroundWindow();
@@ -1272,7 +1391,9 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
     if (usable && listKey && ctrl) { SpeakPlotActions(movie); return; }
     if (usable && listKey) { SpeakQuickbar(movie); return; }
 
+    UseWatchTick(movie, now, menuOpen);
     if (!usable || !(next || prev || rep || walk || use || enemyNext || enemyPrev || questKey)) return;
+    g_useWatch.id = 0;  // the player moved on (Enter starts a new watch below)
 
     if (questKey && shiftDown) {
         SpeakApproval(movie);
@@ -1484,17 +1605,8 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
             }
             g_walking = false;
         } else if (action > 0) {
-            // The verb from the placeable's own action (a locked door was silent:
-            // "Вторая дверь", 7 presses, test 2026-11-22 00:4x).
-            std::wstring verb = L"Действие: ";
-            if (HasAct(e, 3)) verb = L"Заперто, пробую открыть: ";
-            else if (HasAct(e, 1)) verb = L"Открываю: ";
-            else if (HasAct(e, 2)) verb = L"Закрываю: ";
-            else if (HasAct(e, 11)) verb = L"Обыскиваю: ";
-            else if (HasAct(e, 5)) verb = L"Использую: ";
-            else if (HasAct(e, 6)) verb = L"Осматриваю: ";
-            else if (HasAct(e, 15)) verb = L"Переход: ";
-            Speak(verb + e.name, true);
+            Speak(UseVerb(e, id) + e.name, true);
+            StartUseWatch(e, id, p.id, now);
             g_walking = false;
         } else if (action == 0) {
             Speak(L"Нет действия. Иду к объекту", true);

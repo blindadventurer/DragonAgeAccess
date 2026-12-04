@@ -45,6 +45,7 @@ struct Entry {
     std::wstring objTag;
     std::wstring origin;  // "mention" entries: the kind of the entry they copy
     unsigned short act0 = 0, act1 = 0;  // placeables: the game's two actions now
+    signed char lock = 0;               // placeables: RawObject::lock
     double x = 0, y = 0;
     bool hpKnown = true;  // creatures: the catalogue gives a health total
     // A catalogue entry (quest target, quest giver) that is a live hostile creature:
@@ -139,6 +140,8 @@ extern std::vector<Quest> g_quests;
 extern std::wstring g_questActive;
 // A floating text holding word shown at or after tick since (menu.cpp).
 bool FloatySince(DWORD since, const std::wstring& word);
+// Tick of the last floating text with words or passive alert the game showed (menu.cpp).
+DWORD LastNoticeAt();
 extern std::unordered_map<std::wstring, std::wstring> g_questSeen;
 extern bool g_questBaseline;
 extern unsigned g_questStampNext;
@@ -419,6 +422,11 @@ std::wstring KindWord(const Entry& e);
 bool HasAct(const Entry& e, unsigned short a);
 bool DoorLike(const Entry& e);
 std::wstring ActState(const Entry& e);
+std::wstring LockWord(signed char lock);
+// Enter on an object: the verb to say before its name, and the watch that says
+// "Ничего не произошло" when the game then does nothing (scanner.cpp).
+std::wstring UseVerb(const Entry& e, unsigned id);
+void StartUseWatch(const Entry& e, unsigned id, const std::wstring& playerId, DWORD now);
 std::wstring NameWithState(const Entry& e);
 std::wstring DistText(double d);
 std::wstring FadeNeed(const Entry& e);

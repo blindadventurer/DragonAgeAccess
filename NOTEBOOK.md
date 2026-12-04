@@ -62,6 +62,23 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-04 (tester: objects in the Redcliffe chantry would not respond; Origins): the
+  tester's log showed walks arriving and locked chests, a crate and a bookshelf answering
+  nothing. Now the scanner tells what the game's lock check allows ("заперто, можно вскрыть /
+  нужен ключ / вскрыть может разбойник") and a use watch says "Ничего не произошло" when the
+  game shows nothing after Enter (games\dao\NOTEBOOK.md Stages, Locks and silent objects v1).
+  Shared: RawObject::lock (Origins reads it, Dragon Age II leaves 0), scanner.cpp UseVerb,
+  StartUseWatch, UseWatchTick, menu.cpp g_noticeAt / LastNoticeAt. Built for both games,
+  deployed with the games closed; NOT tested. Dragon Age II: Enter on objects as before, a
+  "Ничего не произошло" may now follow an object use that changes nothing visible.
+- 2026-12-04 (two tester complaints from the player: items cannot be thrown away, the tactics
+  window is badly adapted; Origins): Delete destroys a backpack item through the game's own
+  question, the tactics screen reads a rule as a row with its pickers walked column by
+  column (games\dao\NOTEBOOK.md Stages, Item destroy and tactics v1). Shared: agent v43
+  (A.DestroyItem, A.Tactic*; kind "tactic" only with the Origins Tactics class), menu.cpp
+  (Delete and Backspace in menus, tactics navigation). Built for both games, deployed to
+  Origins with the game closed (agent and loader too); NOT tested. Dragon Age II: menus must
+  read as before; its tactics screen unchanged unless its classes match Origins'.
 - 2026-11-30 code review of the branch (high): shared core change in core\src\scan_locguide.cpp:
   ExitToward goes round locked and inactive exits (V lines of locguide.txt, tools\exitflags.py),
   an alias given two plots is logged, markers of done steps are listed again. Dragon Age II has no

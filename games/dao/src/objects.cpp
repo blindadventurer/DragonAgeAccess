@@ -81,6 +81,76 @@ void ClassName(void* obj, char* out, size_t cap) {
     }
 }
 
+// Locks (Ghidra 2026-12-04). The cursor code asks 0x6A8860(creature, placeable)
+// whether the placeable's action can be done, and shows disabled_unlock.cur with
+// the tooltip "Не удаётся открыть" (placeable_interactions.gda row 3, DisabledStrRef
+// 380377) when not. Its creature is the controlled one (0x5D5CC0: id
+// [[0xC327EC]+0xD0]+0x5C, object 0x5D58C0). For action 3 Unlock it says yes when
+//   KeyRequired (+0x5E4, COMMAND_GETPLACEABLEKEYREQUIRED 0x65F080) is 0, the
+//   PickLockLevel (+0x5E0, COMMAND_GETPLACEABLEPICKLOCKLEVEL 0x65F1C0) is below
+//   10000 and the creature has ability 4020 HIDDEN_ROGUE (0x71BEC0 on
+//   [creature+0x7D0] with 4020, 0; ABI_base.gda), or else
+//   the creature's inventory ([creature+0xBFC]) holds an item tagged as the key
+//   (0x7613A0 with the key tag string at placeable +0x574).
+// The script placeable_core.ncs then picks or fails: UI message 18 "Открыто", 29
+// "Недостаточно навыка" or 30 "Нужен ключ" (ui_messages.gda) as a floating text.
+using GetObjFn = void*(__thiscall*)(void* app, unsigned id);
+using HasAbilityFn = unsigned char(__thiscall*)(void* holder, int ability, int type);
+using FindKeyFn = void*(__thiscall*)(void* inventory, const void* tag);
+constexpr DWORD kAppPtr = 0xC327EC, kGetObj = 0x5D58C0, kHasAbility = 0x71BEC0, kFindKey = 0x7613A0;
+constexpr int kAbilityRogue = 4020;
+
+bool LockCodeMatches() {
+    static int ok = -1;
+    if (ok < 0) {
+        static const unsigned char getObj[] = {0x51, 0x8B, 0x54, 0x24, 0x08};
+        static const unsigned char has[] = {0x8B, 0x44, 0x24, 0x08, 0x56, 0x8B, 0xF1};
+        static const unsigned char key[] = {0x6A, 0xFF, 0x68, 0xF8, 0x29, 0xAB, 0x00};
+        ok = memcmp((void*)kGetObj, getObj, sizeof getObj) == 0 && memcmp((void*)kHasAbility, has, sizeof has) == 0 &&
+             memcmp((void*)kFindKey, key, sizeof key) == 0;
+        if (!ok) LogLine(L"lock: code bytes differ from the proven build, lock states not read");
+    }
+    return ok == 1;
+}
+
+signed char LockOfRaw(const unsigned char* plc) {
+    void* app = *(void* const*)kAppPtr;
+    if (!app) return 0;
+    const unsigned char* pc = *(const unsigned char* const*)((const unsigned char*)app + 0xD0);
+    if (!pc) return 0;
+    unsigned cid = *(const unsigned*)(pc + 0x5C);
+    if (cid == 0xFFFFFFFFu || cid == 0) return 0;
+    const unsigned char* cr = (const unsigned char*)((GetObjFn)kGetObj)(app, cid);
+    if (!cr) return 0;
+    bool keyOnly = *(const int*)(plc + 0x5E4) != 0 || *(const int*)(plc + 0x5E0) >= 10000;
+    void* holder = *(void* const*)(cr + 0x7D0);
+    if (!keyOnly && holder && ((HasAbilityFn)kHasAbility)(holder, kAbilityRogue, 0)) return 1;
+    void* inv = *(void* const*)(cr + 0xBFC);
+    if (inv && ((FindKeyFn)kFindKey)(inv, plc + 0x574)) return 2;
+    return keyOnly ? 3 : 4;
+}
+
+// RawObject::lock for a placeable whose action is Unlock; a fault leaves it unknown
+// (its own __try: the object must not drop out of the scanner for it).
+bool TryLock(const unsigned char* plc, signed char* out) {
+    __try {
+        *out = LockOfRaw(plc);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+signed char LockOf(const unsigned char* plc) {
+    static bool s_faulted = false;
+    if (s_faulted || !LockCodeMatches()) return 0;
+    signed char v = 0;
+    if (TryLock(plc, &v)) return v;
+    s_faulted = true;
+    LogLine(L"lock: fault while reading a lock, lock states off until the mod reloads");
+    return 0;
+}
+
 // One object by id; false when the id is free or anything faults.
 bool ReadOne(unsigned id, RawObject* r) {
     __try {
@@ -101,6 +171,7 @@ bool ReadOne(unsigned id, RawObject* r) {
         r->flag7f0 = 0;
         r->dead = false;
         r->lootable = false;
+        r->lock = 0;
         r->sel23c = b[0x23C];
         r->sel23d = b[0x23D];
         r->inPlay = b[0x2C5] != 0;  // CCObject "active" byte (objects.h inPlay)
@@ -120,6 +191,8 @@ bool ReadOne(unsigned id, RawObject* r) {
             void** pvt = *(void***)plc;
             r->act0 = ((PlcActionFn)pvt[0x100 / 4])(plc, 0);
             r->act1 = ((PlcActionFn)pvt[0x100 / 4])(plc, 1);
+            // 0x6A8860 asks the first action only (slot 0x100 with 0).
+            if (r->act0 == 3) r->lock = LockOf((const unsigned char*)plc);
         }
         if (((SlotFn)ovt[4])(obj)) {  // creature
             // Cursor code 0x70CAD0: +0x7F0 non-zero = no action at all; else hostile

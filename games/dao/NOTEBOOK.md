@@ -858,6 +858,63 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   speaks "Во вторую руку: <name>". Refusals spoken: heavy one-hand weapon
   without the dual-wield master talent, single-slot item, container open,
   equipment locked. Log line "equip alt <path> -> <result>".
+- Locks and silent objects v1 (core + objects.cpp, 2026-12-04, built for both games,
+  deployed with the games closed, NOT tested; tester: "many objects in the Redcliffe church
+  do not respond", player chose both fixes):
+  - Scanner: a locked object says what the game's lock check allows the controlled
+    character (RawObject::lock, objects.cpp LockOf, see Proven facts, Locks): "Сундук,
+    заперто, можно вскрыть" (a rogue), ", есть ключ", ", нужен ключ", ", вскрыть может
+    разбойник". Log: " lock=N" on scan list lines.
+  - Enter on it: "Вскрываю замок: X", "Открываю ключом: X", "Заперто, нужен ключ: X",
+    "Заперто, вскрыть может разбойник, выберите его: X" (the order is still sent).
+  - Use watch (scanner.cpp UseWatchTick): after Enter on an object (not people, not exits,
+    not a lock refused above) the mod waits until the walker (Player id) stood still 1.5 s,
+    2.5 s at least after the press; no screen, no floating text with words or passive
+    alert (menu.cpp g_noticeAt), no change of the object's actions or usable flag, no
+    disappearance -> "Ничего не произошло" (queued). Paused game extends it; 12 s give up;
+    any scanner key ends it. Log "use watch <id> "<name>": <why> after N ms".
+  - Test (Origins): a save near locked chests (Lothering chantry or Redcliffe chantry).
+    With the hero (not a rogue) selected the scanner should say "вскрыть может разбойник";
+    select Leliana (F-key), PageUp/PageDown again: "можно вскрыть"; Enter: "Вскрываю
+    замок" then "Открыто" or "Недостаточно навыка". Enter on the Redcliffe chantry crate
+    or bookshelf: after the verb, "Ничего не произошло" if the game shows nothing.
+    Dragon Age II: Enter on a chest still opens it, the scanner says no lock words.
+- Item destroy and tactics v1 (agent v43 + menu.cpp, 2026-12-04, built for both games,
+  deployed to Origins with the game closed, NOT tested; two tester complaints passed on by
+  the player: items cannot be thrown away, the tactics window is badly adapted; player chose
+  "a rule is a row"):
+  - Delete on a backpack item (inventory, also with a container open, and the store's own
+    backpack list) = agent A.DestroyItem -> the game's ItemUtils.PromptDestroyItem(null, id):
+    the PopupLayer question "Уничтожить предмет?" read as a screen, its "Уничтожить" sends
+    GUI.SelectedChar.DropItem <id>. Refusals spoken: indestructible (IsIndestructible not
+    exactly false, as the game's radial menu decides), not in the backpack. Log "destroy
+    <path> -> <result>". The game has no throw-on-the-ground: destroyed items are gone.
+  - Tactics: each rule's ConditionButton_mc, ActionButton_mc, OnOffButton_mc are kind
+    "tactic" (value "<rule>|<rules>|<on>|<c a t>"), Number_mc (drag handle) is skipped. The
+    screen opens on rule 1's condition with a one-time key hint; Up/Down rule to rule on the
+    same part (past the ends: the preset picker above, what follows below), Left/Right along
+    the parts, a rule entered from outside is announced "Правило 3 из 8[, выключено]."
+    Ctrl+Up/Down = A.TacticMove (the drag's ChangeRowOrder, InvalidateTacticJumps,
+    CommitRowStateChanges). Enter on the condition or action: the game's picker; the mod
+    waits for it (TacticsTick) and enters its first column ("Выбор условия. Цель" / "Выбор
+    действия. Действие") on the chosen entry; Enter in a column = A.TacticPick (on the
+    already selected entry it runs its OnButtonAction, a click would do nothing), then the
+    next column (Категория, Условие / Вариант) or, when the picker closes, back to the rule
+    found by its number and part (PickAction rebuilds every row with new paths). Left/Right
+    between shown columns, Home/End in a column, Backspace = Tactics.CancelPick ("Отменено").
+    Escape is the game's own key (ToggleMainMenu) and is not caught: its effect with a
+    picker open is unknown.
+  - Dragon Age II: A.TacticRowOf needs the Origins Tactics class (ShowConditionPicker), so
+    its tactics screen reads as before unless it has the same classes (its tactics.gfx is
+    not decompiled). Delete works there only if its item clips match (Backpack list,
+    _global.ItemUtils.PromptDestroyItem); else "Не получилось". Unchecked.
+  Test plan (Origins): inventory, Delete on a cheap item in the backpack: hear the question,
+  Enter on "Уничтожить", the item is gone; Delete on an equipped slot or a quest item:
+  refusal or silence. Tactics (Backslash): hear the hint and "Правило 1 из N. Условие: ...";
+  Down, Right, Left; Enter on a condition, walk Цель -> Категория -> Условие with Enter;
+  Backspace in a picker; Enter on an action and pick one; Ctrl+Down on rule 1; Enter on
+  "Правило включено". Then read the log lines "tactic pick", "tactics:", "tactic move",
+  "destroy".
 - Codex, money and pause v1 (agent v35, built 2026-11-20 ~19:30, deployed the same
   evening, NOT tested; player: "странно и неудобно читать кодекс", "деньги: видим только
   цифру"; tester log 18:32-18:46). Shared core, so Dragon Age II gets it too.
@@ -2774,6 +2831,56 @@ Each fact with how it was proven (file and line, log line, in-game test).
   (intro / outro animations; Client.UserPaused picks outro). Reading
   Client.Paused with GetValue is a HYPOTHESIS until the v35 test.
 
+- Item destroy (inventory.gfx and store.gfx patch003, FFDec 2026-12-04): the radial
+  "destroy" (SharedLibrary.ItemEntry: only for a list whose ListAttributeName holds
+  "Backpack", disabled unless IsIndestructible is false; Item.as reads <token>.Indestructible)
+  and a drop on IconDestroyDropTarget_mc call ItemUtils.PromptDestroyItem(mcItem, id): a
+  Popups.ShowDialogBox (LOC_ITEM_DESTROY, LOC_DESTROY / LOC_CANCEL); "Уничтожить" sends
+  SendMessageArgs("GUI.SelectedChar.DropItem", id) and plays ST_INV_DESTROY_ITEM.
+- Tactics screen (tactics.gfx patch003, FFDec 2026-12-04): Tactics.as (static class),
+  TacticRow.as, ConditionPicker.as, ActionPicker.as. Catalogue GUI.SelectedChar.Tactics
+  .TacticsList.N.{Enabled, Target, TargetID, Condition, ConditionID, Command, CommandParam,
+  CommandItem, ItemName}, .Enabled (whole AI), .PresetType, .PresetIndex, .NumCustomSlots,
+  .Dirty; messages RefreshTacticsData, DirtyPreset, ValidateAction, SavePreset, SetBehaviour.
+  A row (TacticRow, m_nListOrder, TacticState) holds Number_mc (drag handle), OnOffButton_mc
+  (toggle: select = Enabled 1, unselect = 0), ConditionButton_mc (disabled while the rule is
+  off), ActionButton_mc (disabled while no target). Rows sit in
+  ScrollingTacticsList_mc.Scrollable_mc (ListLayout, GetListChildren sorted by list order;
+  masked, never hidden). Condition picker (attached at _root): TargetCategoryTabs_mc
+  (first entry "Очистить", then DAExternalCommands.ListTacticTargets), then
+  ConditionCategoryTabs_mc (ListTacticBaseConditions; an AutoSelect one sets the condition
+  at once), then ConditionsWindow_mc (ListTacticConditions); a choice ends in
+  Tactics.PickCondition (row refreshed in place). Action picker: ActionCategoryTabs_mc, then
+  ActionsWindow_mc (abilities, modes, items or a rule to jump to); Tactics.PickAction ends in
+  TacticList.RefreshList (every row rebuilt, new clip names). Entries are PickerEntry sticky
+  buttons: a click on the selected one calls only OnSecondaryButtonAction (unset). Overlay_mc
+  click = Tactics.CancelPick. Drag of a row: ChangeRowOrder(row, newIndex) per step, then
+  InvalidateTacticJumps(start, stop) and CommitRowStateChanges. Mod log 2026-11-24 18:35
+  (DAOAccess.old.log): the screen read 28 items, a rule as "1", "Свое: Атакован
+  дальнобойным оружием", "Включить/выключить это правило, флажок, отмечен", "Активировать:
+  Укрытие щитом"; the condition and action pickers were never opened.
+
+- Locks (2026-12-04, Ghidra on DAOrigins.unpacked.exe, 2da.erf, placeable_core.ncs from
+  designerscripts.rim): the cursor code 0x70CDA0 asks 0x6A8860(creature, placeable) and
+  shows disabled_unlock.cur (cursor table 0x4158C0 index 14; unlock.cur 64) with the
+  placeable_interactions.gda DisabledStrRef 380377 "Can't unlock" when it says no (tooltip
+  builder 0x74C760 picks StrRef or DisabledStrRef / DisabledLabel by that flag). Its
+  creature: 0x5D5CC0 = 0x5D58C0(app, [[0xC327EC]+0xD0]+0x5C), the controlled character.
+  For a first action other than 3 Unlock it says yes. For Unlock: yes when placeable +0x5E4
+  (KeyRequired, COMMAND_GETPLACEABLEKEYREQUIRED 0x65F080) is 0, +0x5E0 (PickLockLevel,
+  0x65F1C0) < 10000 and 0x71BEC0([creature+0x7D0], 4020, 0) (ability 4020 HIDDEN_ROGUE,
+  ABI_base.gda; GetHasAbility 0x669AB0 makes the same call); else yes when
+  0x7613A0([creature+0xBFC], placeable+0x574) finds an inventory item with the key tag.
+  The script then decides: placeable_core.ncs calls GETPLACEABLEPICKLOCKLEVEL,
+  GETPLACEABLEKEYREQUIRED, GETPLACEABLEKEYTAG, logs "nLockLevel = " / "Final Value = ",
+  shows UI message 18 "Unlocked" + sound PickLockSuccess, 30 "Key Required", or 29
+  "Insufficient Skill" + PickLockFailure (ui_messages.gda; Russian 376642 "Открыто",
+  376653 "Нужен ключ"). In the tester's log 7 picks by Leliana each gave the floating text
+  "Открыто" (style 4) and the key commodes "Вы воспользовались ключом."; the 8 Redcliffe
+  failures gave no floating text in the log. HYPOTHESIS: the skill formula (how the
+  script's "Final Value" is made) is unknown; a failure floaty "Недостаточно навыка" is
+  expected but never seen in a log yet.
+
 ## Game folder changes
 
 Added (deleting them returns the game to normal; nothing was replaced):
@@ -3080,6 +3187,41 @@ What went wrong and how to avoid it.
 
 One line per in-game test: date, what was tested, result.
 
+- 2026-12-04, tester log (player's copy, not in git: Desktop\soft\123\test\DAOAccess.log,
+  29 MB, play 2026-11-22..12-04, release 0.3.1 then 0.4.0, agent v38/v41; the setup.log
+  beside it belongs to another game's installer). No crash, no exception, no stall over 3 s.
+  Compared with the current branch:
+  - Still wrong before today, fixed today (agent v43, built, deployed, NOT tested):
+    tactics AIOnOffButton_mc read "без подписи, флажок" 314 times (now "Тактика персонажа
+    включена / выключена"); after Enter on a rule's action the cursor stayed in the rules,
+    the action picker's second column (ActionsWindow_mc) was never reached (35 lines of the
+    first column, 0 of the second); the tester pressed a rule number (drag handle) and left
+    a DraggedRow proxy pressed 5 times (Number_mc now skipped); journal QuestGroup Button_mc
+    "без подписи, флажок" 38 times (now kind group "<name>, развёрнуто / свёрнуто"); world map
+    Nav_mc.ToggleMapButton_mc "без подписи" 10 (now "Другая карта: <name>"); store
+    PlotItemsTab_mc "без подписи, вкладка, недоступно" 7 (now skipped); floating texts
+    "undefined" spoken 13 times (now not spoken). Tactics picker clips are named "null"
+    (attachMovie with no name): paths _level0.null.<column>; eval and the column match work.
+  - Already fixed in the branch before today: a conversation line spoken twice (queue, then
+    "replaced" with interrupt) 837 times (SaidRecently, Fixes v12); the death screen cursor
+    on "Выход" 8 times (Resume_mc); world map "сейчас отсюда не отправиться" after a press 2
+    (В пути); the passive FloatyLayer "undefined" 4; walks: 485 orders, 349 arrivals, 72
+    stops, no path routes at all ("nav: route" 0: Navigation v1 came after 0.4.0).
+  - Not a mod fault: Down pressed on a one-item conversation line (voiced line still
+    playing) repeated it 56 times; "<ability>: недоступно" on the quickbar (cooldowns).
+  - Not handled yet: GUIAchievementUnlocked "без подписи" (6).
+  - Redcliffe village chantry ("Деревенская церковь", 2026-12-04 00:42-00:47; the tester
+    said many objects there would not respond). Walks arrived each time (old navigation, short
+    distances). What failed: locked chests loot:20134 (5 presses) and loot:19878 (3), all
+    "Заперто, пробую открыть" with Leliana selected 4 times and the hero 1, no floating text
+    and no screen after any of them; the crate loot:19776 (act 11, "Обыскиваю", 3 presses)
+    opened no container screen; the bookshelf object:20135 (act 6, "Осматриваю", 5 presses)
+    gave nothing; two "Потайной люк" are locked. In Lothering the same steps worked: Leliana
+    selected, 7 chests opened on the first press with the floating text "Открыто"; two commodes
+    took a key ("Вы воспользовались ключом."). So the fault is silence, not navigation: when
+    the game does nothing the mod says nothing after its own verb. HYPOTHESIS: those locks are
+    above Leliana's skill (the game has "Недостаточно навыка"/"Нужен ключ" texts, but none was
+    shown); the crate may be empty or not usable now. Answered by Locks and silent objects v1 (Stages), NOT tested.
 - 2026-11-18 20:53-21:41: camp inventory with agent v27. Gifts given by Enter
   worked (Алистер, Морриган, Лелиана +50 each). Player: given gifts still read in
   the backpack; the log shows the Feastday DLC swapping each one for a same-named
