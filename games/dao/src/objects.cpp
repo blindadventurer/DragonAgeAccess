@@ -113,7 +113,21 @@ bool LockCodeMatches() {
     return ok == 1;
 }
 
-signed char LockOfRaw(const unsigned char* plc) {
+// Whether a rogue's pick succeeds (placeable_core.ncs, disassembled 2026-12-06 with
+// tools\ncsdis.py at 22680-23003 and 45465-45991): the pick is tried only with
+// PickLockLevel < 1000, no key required and ability 4020; it succeeds when
+//   max(Cunning total - 10, 0) + 10 * rank >= PickLockLevel
+// (Cunning = property 5, value type 1 = total, properties.gda; rank 4/3/2/1 from the
+// highest of abilities 100004 MASTER_DISARM_TRAP, 100003 MASTER_LOCKPICKING, 100002
+// IMPROVED_DISARM_TRAP, 100001 IMPROVED_LOCKPICKING: the four ranks of the Lockpicking
+// skill). Cunning comes from the scanner (the game's own GUI data); here the rank.
+signed char PickRank(void* holder) {
+    for (int r = 4; r >= 1; --r)
+        if (((HasAbilityFn)kHasAbility)(holder, 100000 + r, 0)) return (signed char)r;
+    return 0;
+}
+
+signed char LockOfRaw(const unsigned char* plc, RawObject* r) {
     void* app = *(void* const*)kAppPtr;
     if (!app) return 0;
     const unsigned char* pc = *(const unsigned char* const*)((const unsigned char*)app + 0xD0);
@@ -124,7 +138,12 @@ signed char LockOfRaw(const unsigned char* plc) {
     if (!cr) return 0;
     bool keyOnly = *(const int*)(plc + 0x5E4) != 0 || *(const int*)(plc + 0x5E0) >= 10000;
     void* holder = *(void* const*)(cr + 0x7D0);
-    if (!keyOnly && holder && ((HasAbilityFn)kHasAbility)(holder, kAbilityRogue, 0)) return 1;
+    if (!keyOnly && holder && ((HasAbilityFn)kHasAbility)(holder, kAbilityRogue, 0)) {
+        r->pickLevel = *(const int*)(plc + 0x5E0);
+        r->pickRank = PickRank(holder);
+        r->lockBy = cid;
+        return 1;
+    }
     void* inv = *(void* const*)(cr + 0xBFC);
     if (inv && ((FindKeyFn)kFindKey)(inv, plc + 0x574)) return 2;
     return keyOnly ? 3 : 4;
@@ -132,20 +151,20 @@ signed char LockOfRaw(const unsigned char* plc) {
 
 // RawObject::lock for a placeable whose action is Unlock; a fault leaves it unknown
 // (its own __try: the object must not drop out of the scanner for it).
-bool TryLock(const unsigned char* plc, signed char* out) {
+bool TryLock(const unsigned char* plc, RawObject* r, signed char* out) {
     __try {
-        *out = LockOfRaw(plc);
+        *out = LockOfRaw(plc, r);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
 }
 
-signed char LockOf(const unsigned char* plc) {
+signed char LockOf(const unsigned char* plc, RawObject* r) {
     static bool s_faulted = false;
     if (s_faulted || !LockCodeMatches()) return 0;
     signed char v = 0;
-    if (TryLock(plc, &v)) return v;
+    if (TryLock(plc, r, &v)) return v;
     s_faulted = true;
     LogLine(L"lock: fault while reading a lock, lock states off until the mod reloads");
     return 0;
@@ -172,6 +191,9 @@ bool ReadOne(unsigned id, RawObject* r) {
         r->dead = false;
         r->lootable = false;
         r->lock = 0;
+        r->pickLevel = 0;
+        r->pickRank = -1;
+        r->lockBy = 0;
         r->sel23c = b[0x23C];
         r->sel23d = b[0x23D];
         r->inPlay = b[0x2C5] != 0;  // CCObject "active" byte (objects.h inPlay)
@@ -192,7 +214,7 @@ bool ReadOne(unsigned id, RawObject* r) {
             r->act0 = ((PlcActionFn)pvt[0x100 / 4])(plc, 0);
             r->act1 = ((PlcActionFn)pvt[0x100 / 4])(plc, 1);
             // 0x6A8860 asks the first action only (slot 0x100 with 0).
-            if (r->act0 == 3) r->lock = LockOf((const unsigned char*)plc);
+            if (r->act0 == 3) r->lock = LockOf((const unsigned char*)plc, r);
         }
         if (((SlotFn)ovt[4])(obj)) {  // creature
             // Cursor code 0x70CAD0: +0x7F0 non-zero = no action at all; else hostile

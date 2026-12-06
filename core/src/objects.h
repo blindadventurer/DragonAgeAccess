@@ -33,7 +33,14 @@ struct RawObject {
     // the controlled character. 0 unknown (or not locked), 1 it can pick the lock,
     // 2 it carries the key, 3 a key is needed (no picking), 4 only a rogue can pick it.
     // Origins only (objects.cpp LockOf); Dragon Age II leaves 0.
+    // 5 (set by the scanner, scan::LockState, never by the reader): a rogue, but the
+    // skill is below the lock's level, so the game would say "Не хватает умения".
     signed char lock = 0;
+    // With lock 1: the lock's PickLockLevel, the controlled character (lockBy) and its
+    // Lockpicking rank 0-4 (abilities 100001-100004, ABI_base.gda). Origins only.
+    int pickLevel = 0;
+    signed char pickRank = -1;
+    unsigned lockBy = 0;
     // Placeables: the catalogue Appearance (row of placeable_types.gda); 0 unknown.
     // Origins: u16 at +0x4F0 (proven 2026-11-24 on four objects of Circle Tower level 2).
     unsigned short appearance = 0;

@@ -16,6 +16,11 @@
 #include "nav.h"
 #include "objects.h"
 
+namespace scan {
+extern unsigned g_heroArea;  // scanner.cpp: the leader's area object, 0 = not known
+}
+using scan::g_heroArea;
+
 namespace {
 
 constexpr DWORD kGridMs = 1000;      // grid and blockers re-read after this
@@ -123,6 +128,11 @@ void GatherBlockers() {
     std::wstring seen;
     for (const RawObject& o : objs) {
         if (o.cls != "CCPlaceable" || !o.posOk || !o.inPlay) continue;
+        // A door of another room of this area list stands at the same local coordinates
+        // (tester log 2026-12-06: in Kaitlyn's house the windmill's dungeon door 20156
+        // "blocked" the way out). Same test as the scanner's OtherRoomEntry.
+        if (g_heroArea && g_heroArea != 0xFFFFFFFFu && o.area && o.area != 0xFFFFFFFFu && o.area != g_heroArea)
+            continue;
         double half = DoorHalfWidth(o);
         if (half <= 0 && (DoorWords(o.tag) || DoorWords(o.name))) half = 1.6;
         if (half <= 0) continue;

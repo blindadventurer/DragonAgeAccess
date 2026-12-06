@@ -423,6 +423,7 @@ bool HasAct(const Entry& e, unsigned short a);
 bool DoorLike(const Entry& e);
 std::wstring ActState(const Entry& e);
 std::wstring LockWord(signed char lock);
+signed char LockState(const RawObject& o);  // RawObject::lock with the pick skill weighed (5 = too low)
 // Enter on an object: the verb to say before its name, and the watch that says
 // "Ничего не произошло" when the game then does nothing (scanner.cpp).
 std::wstring UseVerb(const Entry& e, unsigned id);

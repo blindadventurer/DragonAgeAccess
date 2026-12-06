@@ -858,8 +858,9 @@ Status is one of: to do, in progress, done, blocked (with the reason).
   speaks "Во вторую руку: <name>". Refusals spoken: heavy one-hand weapon
   without the dual-wield master talent, single-slot item, container open,
   equipment locked. Log line "equip alt <path> -> <result>".
-- Locks and silent objects v1 (core + objects.cpp, 2026-12-04, built for both games,
-  deployed with the games closed, NOT tested; tester: "many objects in the Redcliffe church
+- Locks and silent objects v1 (core + objects.cpp, 2026-12-04, built for both games;
+  Origins proven by a tester 2026-12-06 (Test log), except that "можно вскрыть" ignores
+  skill; Dragon Age II NOT tested; tester: "many objects in the Redcliffe church
   do not respond", player chose both fixes):
   - Scanner: a locked object says what the game's lock check allows the controlled
     character (RawObject::lock, objects.cpp LockOf, see Proven facts, Locks): "Сундук,
@@ -879,8 +880,34 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     замок" then "Открыто" or "Недостаточно навыка". Enter on the Redcliffe chantry crate
     or bookshelf: after the verb, "Ничего не произошло" if the game shows nothing.
     Dragon Age II: Enter on a chest still opens it, the scanner says no lock words.
-- Item destroy and tactics v1 (agent v43 + menu.cpp, 2026-12-04, built for both games,
-  deployed to Origins with the game closed, NOT tested; two tester complaints passed on by
+- Tester fixes 2026-12-06 (core nav.cpp, scanner.cpp, objects.h + objects.cpp; built for
+  both games, hot reloaded in Origins and checked by Claude through the dev server, DA2
+  deployed with the game closed; NOT tested by the player; from the tester log of 0.5.0):
+  - Navigation: GatherBlockers skips doors of another room of the area list (o.area !=
+    scan::g_heroArea, as OtherRoomEntry). Checked: in the village "nav doors" lists only
+    village doors, route to chest 64342 "4 blockers" (was 9).
+  - Scanner: usable placeables not in play with tag genip_ (generic props set out for a
+    later scene) or liteip_ (dead drops and body bags of the rogue side quests, 12 in all
+    area files, on until their quest) are left out; log "not in play props left out: N".
+    Checked: 15 left out in Redcliffe (the sacks, crates, campfire, fur pile, smith's
+    tools, charred bodies, the dead drop "Тайник" liteip_rogue_deaddrop4, which the player
+    also met as "только осмотреть" + "Ничего не произошло"), kept: the chanter's board, the
+    world-map exit, a trapdoor. Other not-in-play usable families in the area files (own
+    area tags 109, cir000ip_fade_pedistal 10, pre420ip_ballista 13, a few more) are kept:
+    the board proves an own-area one can work.
+  - Locks: lock 5 = a rogue whose pick would fail (scan::LockState, formula in Proven
+    facts, Locks): scanner ", не хватает умения", Enter "Заперто, не хватает умения: X"
+    (the order is still sent). Cunning from the GUI data (Objects.<id>.Attributes.5.Total,
+    asked every 5 s, log "lock: cunning of <id> = N"), rank and level from objects.cpp.
+    Not checked live: needs a rogue selected.
+  - Test (Origins): select Leliana (her F-key), PageDown to the chest near the smithy
+    (level 20) and the far chest by the windmill road (level 40): one should say "можно
+    вскрыть" or "не хватает умения" matching what Enter then gets from the game. In
+    Kaitlyn's house End to "Деревня" walks out. The scanner no longer lists the sacks and
+    the campfire by the chanter's board.
+- Item destroy and tactics v1 (agent v43 + menu.cpp, 2026-12-04, built for both games;
+  Origins: destroy and the rule rows proven by a tester 2026-12-06 (Test log), the
+  condition/action pickers and Ctrl+Up/Down NOT tested; two tester complaints passed on by
   the player: items cannot be thrown away, the tactics window is badly adapted; player chose
   "a rule is a row"):
   - Delete on a backpack item (inventory, also with a container open, and the store's own
@@ -2877,9 +2904,24 @@ Each fact with how it was proven (file and line, log line, in-game test).
   "Insufficient Skill" + PickLockFailure (ui_messages.gda; Russian 376642 "Открыто",
   376653 "Нужен ключ"). In the tester's log 7 picks by Leliana each gave the floating text
   "Открыто" (style 4) and the key commodes "Вы воспользовались ключом."; the 8 Redcliffe
-  failures gave no floating text in the log. HYPOTHESIS: the skill formula (how the
-  script's "Final Value" is made) is unknown; a failure floaty "Недостаточно навыка" is
-  expected but never seen in a log yet.
+  failures of 0.4.0 gave no floating text in the log. Proven 2026-12-06 (tester log, 0.5.0):
+  a failed pick shows the floating text "Не хватает умения" (style 0), for the hero and for
+  Leliana alike, while the scanner said "можно вскрыть": the cursor check above does not
+  weigh skill against PickLockLevel.
+- Pick formula (2026-12-06, placeable_core.ncs from designerscripts.rim disassembled with
+  games\dao\tools\ncsdis.py, offsets 22680-23003 and 45465-45991): the script tries a
+  pick only with PickLockLevel < 1000, no key required and ability 4020; "Final Value" =
+  max(Cunning total - 10, 0) + 10 * rank; success when it is >= PickLockLevel. Cunning =
+  property 5 (properties.gda row 5 Cunning), read by engine routine 738 with value type
+  1; type 1 = total (scripts use 7/8 health and mana with 1, 2, 3 and willpower and
+  constitution only with 2 when rebuilding maximums, level 15 only with 1). Rank = 4..1
+  for the highest of abilities 100004..100001 (ABI_base.gda: IMPROVED_LOCKPICKING,
+  IMPROVED_DISARM_TRAP, MASTER_LOCKPICKING, MASTER_DISARM_TRAP, the Lockpicking skill's
+  four ranks), via the same HasAbility call as 4020. Helper 12704 = max of two floats.
+  The GUI gives the same value: Objects.<id>.Attributes.5.Total (Leliana 21, base 17,
+  dev server val, 2026-12-06). Redcliffe lock levels (area files): village chests 20 and
+  40, cottage arl180 40, Wilhelm's 30, general store 50, Dwyn's and Kaitlyn's upstairs
+  chests 10000 (key or story only).
 
 ## Game folder changes
 
@@ -3187,6 +3229,33 @@ What went wrong and how to avoid it.
 
 One line per in-game test: date, what was tested, result.
 
+- 2026-12-06, tester log (player's copy, not in git: Desktop\soft\123\test\DAOAccess.log,
+  1 MB, release 0.5.0 build Dec 4 21:12, agent v43; play 2026-12-04 23:35-23:50 and
+  2026-12-06 13:12-13:46, Redcliffe chantry, village, Kaitlyn's house, a cottage, the
+  windmill). No crash, no exception, no "без подписи", no "undefined"; "agent: lost ...
+  reloading" 5 times, each recovered at once.
+  - Proven working: item destroy (Delete, the game's question, "Уничтожить", the item
+    gone: "Маленький треснувший ледяной кристалл"); tactics read as rows ("Правило 1 из 4.
+    Условие: ...", Up/Down rule to rule, Left/Right to the action, "Тактика персонажа
+    включена", preset picker changed to "Лучник"; condition/action pickers NOT opened);
+    lock words in the scanner ("можно вскрыть" / "вскрыть может разбойник" / "нужен ключ",
+    changing with the selected character); chest 19304 opened by Leliana ("Открыто");
+    use watch: "notice", "screen", "object changed" ended it correctly; Navigation v1 routes
+    up to 16 legs arrived; "far: walk first" then use on arrival.
+  - Wrong: (1) the cottage chest loot:20134 said "заперто, можно вскрыть" with Leliana, 3
+    picks each gave "Не хватает умения" (see Proven facts, Locks); (2) Kaitlyn's house
+    arl140: the exit "Деревня" 14 m "Сейчас не дойти ... Путь перекрывает: дверь" twice;
+    the blocker was 20156 arl190ip_door_dungeon, a door of the windmill (another room of the
+    area list at the same local coordinates). nav.cpp GatherBlockers takes shut doors of
+    every room (the same 9 everywhere: 19256 19258 19263 19283 19284 19285 19780 19959
+    20156), the scanner's OtherRoomEntry filter is not applied there; the tester walked
+    closer by hand and Enter worked. Windmill crate loot:20157 unreachable twice, border
+    blockers 20156 (its own room) and 19780 (Denerim, foreign): unsettled until (2) is fixed.
+    (3) Redcliffe village props: "Мешок" 19270 19268 19269, "Деревянный ящик" 19267 19274,
+    "Кузнечный молот" 19272, "Гора шкур" 19271, "Костер" 19266: Enter, "Ничего не
+    произошло" each (the watch did its job); 19274 tried 4 times, 19270 twice. Settled the
+    same day: all are not in play (+0x2C5 0, area file Active 0); the scanner kept usable
+    objects not in play. Fixed for all three (Stages, Tester fixes 2026-12-06).
 - 2026-12-04, tester log (player's copy, not in git: Desktop\soft\123\test\DAOAccess.log,
   29 MB, play 2026-11-22..12-04, release 0.3.1 then 0.4.0, agent v38/v41; the setup.log
   beside it belongs to another game's installer). No crash, no exception, no stall over 3 s.

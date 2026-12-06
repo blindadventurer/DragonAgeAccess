@@ -267,6 +267,38 @@ std::wstring PlaceableKind(const Entry& e) {
     return L"object";
 }
 
+// Cunning totals of controlled rogues (the game's GUI data, Objects.<id>.Attributes.5
+// .Total; property 5 Cunning in properties.gda), asked again after 5 s.
+std::unordered_map<unsigned, double> g_cunning;
+std::unordered_map<unsigned, DWORD> g_cunningAt;
+
+void RefreshCunning(void* movie, unsigned id) {
+    if (!id) return;
+    DWORD now = GetTickCount();
+    auto at = g_cunningAt.find(id);
+    if (at != g_cunningAt.end() && now - at->second < 5000) return;
+    g_cunningAt[id] = now;
+    std::wstring v;
+    GfxCall(movie, "DAOAccess.Val", {"Objects." + std::to_string(id) + ".Attributes.5.Total"}, &v);
+    double c = _wtof(v.c_str());
+    if (c <= 0) return;
+    auto old = g_cunning.find(id);
+    if (old == g_cunning.end() || old->second != c) LogLine(L"lock: cunning of " + std::to_wstring(id) + L" = " + v);
+    g_cunning[id] = c;
+}
+
+// RawObject::lock with the skill weighed: a rogue whose pick would fail gets 5. The
+// game's cursor check (lock 1) does not weigh skill: tester log 2026-12-06, the cottage
+// chest (PickLockLevel 40) said "можно вскрыть" and each pick by Leliana gave "Не
+// хватает умения". Formula from placeable_core.ncs (games\dao\src\objects.cpp PickRank).
+signed char LockState(const RawObject& o) {
+    if (o.lock != 1 || o.pickRank < 0 || !o.lockBy) return o.lock;
+    auto it = g_cunning.find(o.lockBy);
+    if (it == g_cunning.end()) return o.lock;
+    double score = std::max(it->second - 10.0, 0.0) + 10.0 * o.pickRank;
+    return o.pickLevel < 1000 && score >= o.pickLevel ? 1 : 5;
+}
+
 // Adds the engine's own objects: people, usable objects, exits, items on the
 // ground. Catalogue entries with the same id (quest targets, party) win.
 unsigned g_heroArea = 0;
@@ -286,6 +318,11 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
     if (PosOffset() < 0 && pl.ok) CalibratePos((unsigned)_wtoi(pl.id.c_str()), pl.x, pl.y);
     EnumObjects(objs, kMaxObjectId);
     g_tEnum = NowMs() - t0;
+    for (const RawObject& o : objs)
+        if (o.lock == 1 && o.lockBy) {
+            RefreshCunning(movie, o.lockBy);
+            break;  // one controlled character for every lock
+        }
     // The hero's room: the leader's area object, and the module prefix its own objects
     // carry (votes of area-own tags, "arl110cr_teagan" -> "arl110").
     {
@@ -334,7 +371,7 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
     std::vector<bool> talkable;  // parallel to add: friendly creature with a conversation
     std::vector<bool> dormant;   // parallel to add: creature not in play (left out below)
     std::wstring woke, offObjs;
-    size_t nOffObjs = 0;
+    size_t nOffObjs = 0, nOffProps = 0;
     std::wstring ask;
     for (const RawObject& o : objs) {
         if (!o.posOk) continue;
@@ -342,7 +379,23 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
             hidden += L" " + std::to_wstring(o.id) + L":" + (o.name.empty() ? o.tag : o.name);
             continue;
         }
-        // Objects and exits not in play are only logged (Origins: not proven to matter).
+        // Generic props not in play (tag genip_: sacks, crates, a campfire, charred bodies
+        // set out for a later scene) answer nothing: tester log 2026-12-06, 8 of them in
+        // Redcliffe each gave "Ничего не произошло", and the area file has them Active 0.
+        // Side-quest props of the same kind (liteip_: dead drops and body bags of the rogue
+        // quests, 12 in the area files) wait not in play until their quest: the Redcliffe
+        // dead drop liteip_rogue_deaddrop4 gave "Ничего не произошло" too. Named ones of the
+        // area (the chanter's board arl100ip_chantry_board, also not in play) still work,
+        // so only these two families are left out; they come back when the game turns them
+        // on. Dragon Age II: every placeable is in play (its objects.cpp), nothing changes.
+        std::wstring lowTag = Lower(o.tag);
+        if (o.cls == "CCPlaceable" && !o.inPlay && o.usable &&
+            (lowTag.rfind(L"genip_", 0) == 0 || lowTag.rfind(L"liteip_", 0) == 0) &&
+            !known.count(std::to_wstring(o.id))) {
+            ++nOffProps;
+            continue;
+        }
+        // Other objects and exits not in play are kept and logged.
         if (!o.inPlay && ((o.cls == "CCPlaceable" && o.usable) || o.cls == "CCTriggerAreaTransition"))
             if (++nOffObjs <= 40) offObjs += L" " + std::to_wstring(o.id) + L":" + (o.name.empty() ? o.tag : o.name);
         std::wstring kind;
@@ -386,7 +439,7 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
         e.tag = o.tag;
         e.act0 = o.act0;
         e.act1 = o.act1;
-        e.lock = o.lock;
+        e.lock = LockState(o);
         if (o.dead) e.extra = L"тело";
         add.push_back(e);
         talkable.push_back(o.talk && o.flag7f0 == 0);
@@ -500,6 +553,7 @@ void AddEngineObjects(void* movie, const Player& pl, std::vector<Entry>& out) {
     static std::wstring s_lastSlept;
     std::wstring sl = L"scan not in play left out: " + std::to_wstring(nSlept) + L":" + slept +
                       (contra.empty() ? L"" : L" | flag contradicted by health:" + contra) +
+                      L" | not in play props left out: " + std::to_wstring(nOffProps) +
                       L" | not in play objects kept: " + std::to_wstring(nOffObjs) + L":" + offObjs;
     if (sl != s_lastSlept) LogLine(sl);
     s_lastSlept = sl;
@@ -741,6 +795,7 @@ std::wstring LockWord(signed char lock) {
         case 2: return L", есть ключ";
         case 3: return L", нужен ключ";
         case 4: return L", вскрыть может разбойник";
+        case 5: return L", не хватает умения";
         default: return L"";
     }
 }
@@ -1245,12 +1300,13 @@ namespace scan {
 std::wstring UseVerb(const Entry& e, unsigned id) {
     if (HasAct(e, 3)) {
         RawObject o;
-        signed char lock = id && ReadObject(id, o) ? o.lock : e.lock;
+        signed char lock = id && ReadObject(id, o) ? LockState(o) : e.lock;
         switch (lock) {
             case 1: return L"Вскрываю замок: ";
             case 2: return L"Открываю ключом: ";
             case 3: return L"Заперто, нужен ключ: ";
             case 4: return L"Заперто, вскрыть может разбойник, выберите его: ";
+            case 5: return L"Заперто, не хватает умения: ";
             default: return L"Заперто, пробую открыть: ";
         }
     }

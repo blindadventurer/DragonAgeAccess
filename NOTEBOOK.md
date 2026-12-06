@@ -62,6 +62,14 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-06 (tester log of 0.5.0, player: "исправляй все"; Origins): three fixes, games\dao\
+  NOTEBOOK.md Stages, Tester fixes 2026-12-06. Shared: nav.cpp GatherBlockers skips doors of
+  other rooms (scan::g_heroArea; Dragon Age II objects carry no area, unaffected); scanner.cpp
+  leaves out generic props not in play (tag genip_; Dragon Age II placeables are always in
+  play, unaffected) and weighs the pick skill (scan::LockState, lock 5; Dragon Age II lock is
+  always 0). RawObject gained pickLevel, pickRank, lockBy. New tool games\dao\tools\ncsdis.py
+  (.ncs disassembler). Built for both, hot reloaded in Origins and checked through the dev
+  server; Dragon Age II deployed with the game closed. NOT tested by the player in either game.
 - 2026-12-04, release v0.5.0 (player: "пора выпустить новый релиз"; chose 0.5.0 and
   "release at once" over testing first): branch hot-reload-guide fast-forwarded into main
   and pushed (changelog commit d86c3c8), DAOAccess-0.5.0.zip (SHA-256 c26e1cfc...3951),
@@ -69,10 +77,14 @@ games\da2\NOTEBOOK.md (Dragon Age II).
   release, title "0.5.0 (тестовая версия)". Proven the same evening: releases/latest
   redirects to v0.5.0 and the three downloaded assets match these hashes. Released while
   navigation in Dragon Age II, the location guides after Redcliffe, tactics, item destroy,
-  lock states and the use watch are NOT tested in a game. Found while checking the zips:
-  lib\prism-x86\prism.dll (in git since the first commit and in every release) holds a
-  build path with the Windows user name (a highway targets.cc source path); against the
-  publishing rules, not fixed yet.
+  lock states and the use watch are NOT tested in a game.
+- 2026-12-04 lib\prism-x86\prism.dll held a build path with the Windows user name (the
+  highway targets.cc source path at file offset 0x8CBB0, 107 bytes). Patched in place:
+  the string is now "third_party/highway/hwy/targets.cc" padded with zeros, same file
+  size, PE checksum recomputed (the file is not signed). Proven working: loaded in a
+  32-bit process, Prism 0.18.2 picked NVDA and spoke a line (result 0); deployed to both
+  games. Our own builds hold no such path. The v0.2.0-v0.5.0 release files and the git
+  history still hold the old prism.dll.
 - 2026-12-04 (tester: objects in the Redcliffe chantry would not respond; Origins): the
   tester's log showed walks arriving and locked chests, a crate and a bookshelf answering
   nothing. Now the scanner tells what the game's lock check allows ("заперто, можно вскрыть /
@@ -723,9 +735,12 @@ player (the question was left open):
   of its rules: the Redcliffe location guide expected 9 fields where its lines have 8 and
   dropped every step for a day (2026-11-28/29) while the Python simulation said all was fine.
   Log how many records were loaded and read that line after the first load.
-- %TEMP% (C:\Users\igory\AppData\Local\Temp) holds a stray types.py that crashes any Python
+- %TEMP% (the Windows user's temp folder) holds a stray types.py that crashes any Python
   script started from there (it imports frida inside the standard library's import of types).
   Keep scripts in the session scratchpad or the project.
+- Binaries built on this PC can carry the Windows user name in source or PDB paths (prism.dll
+  did, 2026-12-04). Before a release, search every file going into it for the user name, in
+  ASCII and UTF-16.
 - Playing the game by script (2026-11-24): a key sent while Claude's own window had
   the focus (Escape) interrupted Claude's running command, and the session waited
   from 03:13 to 08:39 while the player slept. Every key now goes only when
