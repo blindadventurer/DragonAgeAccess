@@ -65,10 +65,11 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 - 2026-12-06, release v0.5.1 (player: "выпусти новый релиз, пускай качают фикс"): changelog
   commit 3b9af7d pushed to main; make_release.ps1 -Version 0.5.1 built DAOAccess-0.5.1.zip
   (SHA-256 EBEE229F...0B50), DA2Access-0.5.1.zip (019E083D...87E9), installer 1.4 (8E036A0D...
-  2D30); zip checked: 23 files, no dev.txt, new changelog inside. NOT published yet: gh
-  release create failed, GitHub CLI is not signed in on this PC (gh auth login needed; git
-  push works through its own credentials). Publish: gh release create v0.5.1 with the
-  three files of release\, title "0.5.1 (тестовая версия)", notes = the 0.5.1 changelog.
+  2D30); zip checked: 23 files, no dev.txt, new changelog inside. Published the same
+  evening as a normal release "0.5.1 (тестовая версия)", notes = the 0.5.1 changelog. GitHub
+  CLI had been signed out; the player signed it in (gh auth login --web, device code in his
+  browser; Claude ran the command and opened the page). Proven: releases/latest redirects
+  to v0.5.1, the three downloaded assets match the hashes above.
 - 2026-12-06 (tester log of 0.5.0, player: "исправляй все"; Origins): three fixes, games\dao\
   NOTEBOOK.md Stages, Tester fixes 2026-12-06. Shared: nav.cpp GatherBlockers skips doors of
   other rooms (scan::g_heroArea; Dragon Age II objects carry no area, unaffected); scanner.cpp
