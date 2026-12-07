@@ -63,8 +63,8 @@ void StartWalk(const Player& p, const Entry& e, DWORD now, const std::wstring& p
         // No path grid fits here: the old straight walk. Logged so areas without a
         // grid can be found (check 2026-11-25).
         wchar_t b[120];
-        swprintf_s(b, L"nav: no grid at %.1f %.1f in \"%s\", walking straight", p.x, p.y, g_area.c_str());
-        LogLine(b);
+        swprintf_s(b, L" at %.1f %.1f in \"%s\", walking straight", p.x, p.y, g_area.c_str());
+        LogLine(NavLastInfo() + b);
     }
     if (nr == NavResult::Unreachable) {
         LogLine(L"walk unreachable " + e.Key() + L" \"" + e.name + L"\" " + DistText(Dist(p, e)));
@@ -126,6 +126,7 @@ bool FindBlockingDoor(const Player& p, RawObject& door) {
     for (const RawObject& o : objs) {
         if (o.cls != "CCPlaceable" || !o.posOk || !o.inPlay || o.id == target) continue;
         if (!DoorWord(o.tag) && !DoorWord(o.name)) continue;
+        if (FloorHatch(o)) continue;  // a trap door in the floor is walked over
         if (o.act0 == 2 || o.act1 == 2) continue;
         double d = std::hypot(o.x - p.x, o.y - p.y);
         if (d < best) {

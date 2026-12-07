@@ -415,6 +415,7 @@ unsigned PendingAbility() { return 0; }
 // Placeable appearances are not read in this exe yet: the shared navigation falls
 // back to door words in tags and names (half width 1.6 m).
 float DoorHalfWidth(const RawObject&) { return 0.0f; }
+bool FloorHatch(const RawObject&) { return false; }
 // Dragon Age II doors have no broken state: statecnt_door_default.gda (core 2da.rim,
 // read 2026-11-25) holds 0 Unlocked (action 1 Open), 1 Locked (3 Unlock), 2 Open and
 // 3 Open_2 (2 Close); cage and secret doors the first three. The action reader

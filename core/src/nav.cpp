@@ -133,6 +133,7 @@ void GatherBlockers() {
         // "blocked" the way out). Same test as the scanner's OtherRoomEntry.
         if (g_heroArea && g_heroArea != 0xFFFFFFFFu && o.area && o.area != 0xFFFFFFFFu && o.area != g_heroArea)
             continue;
+        if (FloorHatch(o)) continue;  // walked over, shut or open (tester log 2026-12-07)
         double half = DoorHalfWidth(o);
         if (half <= 0 && (DoorWords(o.tag) || DoorWords(o.name))) half = 1.6;
         if (half <= 0) continue;
@@ -212,10 +213,15 @@ int NearestOpen(double x, double y, double range) {
 
 // Dijkstra from the start cell over the whole grid (cached until the grid is re-read).
 bool Search(double px, double py) {
-    if (!LoadGrid(px, py)) return false;
+    if (!LoadGrid(px, py)) {
+        g_info = L"nav: no grid holds the hero";
+        return false;
+    }
     int s = NearestOpen(px, py, kStartSearch);
     if (s < 0) {
-        g_info = L"nav: no free cell near the hero";
+        // Tester log 2026-12-07 logged this as "no grid": the hero stood where the
+        // chosen grid has no ground within 3 m (that grid was another room's).
+        g_info = L"nav: no free cell within 3 m of the hero on the chosen grid";
         return false;
     }
     if (s == g_start && g_searchSrc == g_grid.src) return true;

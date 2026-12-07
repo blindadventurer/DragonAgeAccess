@@ -62,6 +62,14 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-07 (tester log of 0.5.1, player: "Да, исправляй"; Origins, Redcliffe windmill): the
+  path grid is now picked by the hero's room (map key = area object id, from the exe's code)
+  and trap doors are never walls (games\dao\NOTEBOOK.md Stages, Windmill fixes 2026-12-07).
+  Shared: nav.cpp skips FloorHatch (new in objects.h; Dragon Age II returns false), a clearer
+  "walking straight" log line; scan_walk.cpp does not try to open a hatch. Built for both,
+  deployed to both with the games closed. Origins proven by the player the same evening (the
+  windmill crate opened, the walk out worked, grid keys = room ids); Dragon Age II NOT tested.
+
 - 2026-12-06, release v0.5.1 (player: "выпусти новый релиз, пускай качают фикс"): changelog
   commit 3b9af7d pushed to main; make_release.ps1 -Version 0.5.1 built DAOAccess-0.5.1.zip
   (SHA-256 EBEE229F...0B50), DA2Access-0.5.1.zip (019E083D...87E9), installer 1.4 (8E036A0D...

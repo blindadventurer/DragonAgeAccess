@@ -869,12 +869,25 @@ float DoorHalfWidth(const RawObject& o) {
         {88, 1.6f},  {89, 1.6f},  {90, 1.6f},  {91, 1.6f},  {92, 2.2f},  {93, 1.6f},  {94, 1.6f},  {95, 1.6f},
         {96, 2.2f},  {97, 1.6f},  {98, 1.6f},  {99, 1.6f},  {100, 2.2f}, {101, 2.2f}, {102, 1.6f}, {103, 2.2f},
         {159, 2.2f}, {162, 2.2f}, {214, 2.2f}, {215, 1.6f}, {216, 1.2f}, {217, 2.2f}, {222, 2.2f}, {224, 2.2f},
-        {225, 1.6f}, {233, 1.2f}, {251, 1.6f}, {272, 1.6f}, {320, 1.6f}, {321, 1.6f}, {375, 1.6f}, {397, 2.2f},
-        {457, 1.6f}, {471, 1.6f}, {473, 1.2f}, {476, 1.6f}, {516, 1.2f}, {524, 1.6f}};
+        {225, 1.6f}, {233, 1.2f}, {251, 1.6f}, {272, 1.6f}, {320, 1.6f}, {321, 1.6f}, {397, 2.2f},
+        {457, 1.6f}, {471, 1.6f}, {473, 1.2f}, {476, 1.6f}, {524, 1.6f}};
     if (o.cls != "CCPlaceable" || !o.appearance) return 0.0f;
     for (const auto& d : kDoors)
         if (d.id == o.appearance) return d.half;
     return 0.0f;
+}
+
+// Trap doors of placeable_types.gda (2da.erf, read 2026-12-07): 107 "Trap Door", 375 "Area
+// Transition, Trap Door", 454 "Trap Door, Small", 475 "Trap Door, Small (Container)", 516
+// "Area Transition, Trap Door, Small". Tester log 2026-12-07: the windmill's shut hatch
+// 20156 arl190ip_door_dungeon (375) was closed as a 1.6 m disc and cut the crate off,
+// while the tester walked past it by hand.
+bool FloorHatch(const RawObject& o) {
+    if (o.cls != "CCPlaceable") return false;
+    switch (o.appearance) {
+    case 107: case 375: case 454: case 475: case 516: return true;
+    default: return false;
+    }
 }
 
 // A door broken open: its appearance runs on StateCnt_Door (placeable_types.gda column

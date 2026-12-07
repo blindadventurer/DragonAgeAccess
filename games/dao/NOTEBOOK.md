@@ -880,6 +880,21 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     замок" then "Открыто" or "Недостаточно навыка". Enter on the Redcliffe chantry crate
     or bookshelf: after the verb, "Ничего не произошло" if the game shows nothing.
     Dragon Age II: Enter on a chest still opens it, the scanner says no lock words.
+- Windmill fixes 2026-12-07 (from the tester log of 0.5.1; core nav.cpp, scan_walk.cpp,
+  objects.h; games\dao\src\navgrid.cpp, objects.cpp; DA2 objects.cpp stub; built for both
+  games, deployed to both with the games closed; Origins proven by the player 2026-12-07
+  20:11-20:13 (Test log); Dragon Age II NOT tested):
+  - Path grid by room: ReadNavGrid takes the grid whose map key is the hero's area object
+    (scan::g_heroArea, Proven facts, Path grid keys) when it holds the hero; else the old
+    guess by position. Log "nav grids (by room | by position, hero room N): ... key K ...".
+  - Trap doors are never walls: FloorHatch (appearances 107 375 454 475 516) skipped by
+    GatherBlockers and by the walk's door opening; 375 and 516 left the DoorHalfWidth table.
+  - The "walking straight" log line now says why: "nav: no grid holds the hero" or "nav: no
+    free cell within 3 m of the hero on the chosen grid" (the 0.5.1 log called both "no grid").
+  - Test (Origins, any save): the log must show "nav grids (by room, hero room N)" with a grid
+    "key N" marked "*"; if it says "by position", the key is not the room (HYPOTHESIS falls).
+    In the Redcliffe windmill: the crate is reachable ("Иду: Ящик"), Enter opens it; End to
+    "Деревня" walks out. Dragon Age II: walks as before (FloorHatch is false there).
 - Tester fixes 2026-12-06 (core nav.cpp, scanner.cpp, objects.h + objects.cpp; built for
   both games, hot reloaded in Origins and checked by Claude through the dev server, DA2
   deployed with the game closed; NOT tested by the player; from the tester log of 0.5.0):
@@ -2056,6 +2071,20 @@ Each decision with its reason, so it is not reopened by accident.
 
 ## Proven facts
 
+- Path grid keys (capstone over DAOrigins.unpacked.exe, 2026-12-07): the placement function
+  0x7E60D0(this = placeable, arg1 = its area object) looks the grid up with
+  0xA486A0(key = 0x53CC40(&[area + 4]) = [area + 0x10], the area object's id); esi keeps arg1 up
+  to the call (no other write). So the pathfinder map key is the room's area object id, the
+  same id COMMAND_GETAREA reads at client object +0x254. Proven live 2026-12-07 (player's log,
+  "nav grids (by room"): Redcliffe keys = room ids: village 64143 (1012x1062), chantry 64632
+  (101x118, the grid 0.5.1 wrongly took in the windmill), windmill 65082 (48x51 x -8.8..15.2
+  y -18.1..7.4); 13 grids in the area list. Ids change per load (the tester's windmill was 20151).
+- Trap doors (placeable_types.gda in packages\core\data\2da.erf, read with g2da.py
+  2026-12-07): 107 Trap Door, 375 Area Transition Trap Door (plc_secretdoor02_0, the windmill's
+  arl190ip_door_dungeon), 454 / 475 small ones, 516 Area Transition Trap Door Small. The
+  windmill crate is liteip_rogue_lettercrate (appearance 121, script liteip_rogue_letterchest:
+  for its own event it adds a letter by PLC_COUNTER_1, else HandleEvent placeable_core, so a
+  plain use opens it as a container).
 - Object rooms (Ghidra 2026-11-27, COMMAND_GETAREA 0x655000: the client object +0x254 is
   the id of its area object; read live through the dev server the same night): in the
   chantry the hero, Teagan's waypoints and the chantry's people had 64632, the tavern's
@@ -3229,6 +3258,34 @@ What went wrong and how to avoid it.
 
 One line per in-game test: date, what was tested, result.
 
+- 2026-12-07 20:11-20:13 (player, build Dec 7 20:05, Windmill fixes): Redcliffe village, End to
+  the windmill: "nav grids (by room, hero room 64143)", route 19 legs ("в обход, путь 188 м"),
+  arrived and entered. Windmill: "by room, hero room 65082", the hatch no longer in "nav doors";
+  crate 11 m, route 3 legs, arrived, "Обыскиваю", the container opened (a love letter, the
+  codex entry "Незавершенная переписка"); End to "Деревня" 3 legs, arrived, went out. No
+  "не дойти", no "Ничего не произошло", no "by position", no exception. Proven.
+
+- 2026-12-07, tester log (same file, now 1.3 MB; new parts: 2026-12-06 13:46-16:28 idle in
+  the main menu, then 2026-12-07 13:51-13:54 on release 0.5.1, build Dec 6 20:11, agent v43,
+  a save in the Redcliffe windmill arl190ar_windmill, layout lak109d). No crash, no exception,
+  no "без подписи", no "undefined". Proven working: "not in play props left out: 15" in
+  Redcliffe (the 0.5.1 scanner fix). Wrong:
+  - The crate loot:20157 (tag liteip_rogue_lettercrate, .utp EventScript
+    liteip_rogue_letterchest, PickLock 30, Plot 1) "не дойти, путь перекрывает: дверь" 10 times;
+    the blocker is 20156 arl190ip_door_dungeon, SHUT, in the windmill itself (.are: door at
+    -0.4 -1.8, waypoint arl190wp_from_dungeon at -2.2 -5.1, so HYPOTHESIS: a floor hatch).
+    The tester walked past it by hand to 9 m and Enter sent action 8 three times: "Обыскиваю",
+    then "Ничего не произошло" each time. Why the game did nothing: unsettled (HYPOTHESIS: the
+    crate is for a rogue side quest not taken yet, or the game's own walk could not reach it).
+  - End to the exit "Деревня" 20155 (the village door, 3.9 -15.0): 1-leg route, the hero stood
+    still ("walk stopped at 12.424780 m" repeated); a 2-leg route via (1.8,-0.7) took the hero
+    from 15 m to 22.6 m at (5.3,7.6), repeat orders went out with z 0.000 (first 0.696), then
+    "Дальше не пройти"; later the hero stood at (-2.8,15.0) and (-11.0,24.1), "no grid ... walking
+    straight", stopped at 31 and 42 m with the companions 28-30 m away. Settled the same day
+    from the code: the grid was picked by position (biggest grid with ground), and the
+    windmill shares coordinates with other houses of the area list, so routes were planned
+    on another room's grid; the "no grid" lines were "no free cell near the hero" on that
+    grid. The hatch was a wall in the mod only. Fixed: Stages, Windmill fixes 2026-12-07.
 - 2026-12-06, tester log (player's copy, not in git: Desktop\soft\123\test\DAOAccess.log,
   1 MB, release 0.5.0 build Dec 4 21:12, agent v43; play 2026-12-04 23:35-23:50 and
   2026-12-06 13:12-13:46, Redcliffe chantry, village, Kaitlyn's house, a cottage, the
