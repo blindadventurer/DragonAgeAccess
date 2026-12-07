@@ -62,6 +62,13 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-07, release v0.5.2 (player: "закоммить и выпусти новый релиз"): fix commit 80db24d and
+  changelog commit 32e2b63 pushed to main; make_release.ps1 -Version 0.5.2 built
+  DAOAccess-0.5.2.zip (SHA-256 51094338...9966, 23 files), DA2Access-0.5.2.zip (CF8D0F47...7498,
+  22 files), installer 1.4 (19BA2947...DBF1); no dev.txt, the new changelog inside. Published
+  as a normal release "0.5.2 (тестовая версия)", notes = the 0.5.2 changelog. Proven:
+  releases/latest redirects to v0.5.2, the three downloaded assets match these hashes.
+
 - 2026-12-07 (tester log of 0.5.1, player: "Да, исправляй"; Origins, Redcliffe windmill): the
   path grid is now picked by the hero's room (map key = area object id, from the exe's code)
   and trap doors are never walls (games\dao\NOTEBOOK.md Stages, Windmill fixes 2026-12-07).
