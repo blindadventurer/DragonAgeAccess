@@ -422,6 +422,10 @@ games\da2\NOTEBOOK.md (Dragon Age II).
   analysis takes several minutes in the background. Dragon Age II has no readable
   copy on disk (EA wrapper), so its decrypted image must first be dumped from the
   running game.
+- 2026-12-10: the MCP server failed to connect (CONNECTION_CLOSED) and ghidra_cli.py failed to
+  open the Origins program ("java.io.IOException: Unrecognized file format" in
+  LocalBufferFile.readHeader): the database may be damaged or held. Not repaired yet; capstone on
+  games\dao\work\DAOrigins.unpacked.exe served (attack order research, games\dao\NOTEBOOK.md).
 - Ghidra without the MCP server: tools\ghidra_cli.py (2026-11-22), run with
   C:\tools\mcp\ghidra\Scripts\python.exe: str (strings and their users), dec
   (decompile), callers, rename (saved in the project). About a minute a call.

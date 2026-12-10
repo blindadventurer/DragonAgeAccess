@@ -1414,6 +1414,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         WatchWalk(movie, now);
         PollQuests(movie, now, false);
         CombatTick(movie, now);
+        AllyTick(movie, now);
         QuickbarTick(movie, now);
         PartyTick(movie, now);
         PlotTick(movie, now);
@@ -1461,6 +1462,12 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         return;
     }
     if (walk && ctrl) return;  // Ctrl+End: nothing since 2026-11-26 (player: a needless double of Задания, Enter)
+    // Ctrl+Enter: companions attack the enemies that attack the selected ally (or the one
+    // the last warning named); Ctrl+Shift+Enter sends you too (player's idea 2026-12-10).
+    if (use && ctrl) {
+        DefendSelected(movie, now, shiftDown);
+        return;
+    }
 
     // ] / [ : nearest live enemies, re-sorted on every press (they move).
     if (enemyNext || enemyPrev) {

@@ -265,6 +265,19 @@ struct CombatState {
 extern CombatState g_cb;
 constexpr DWORD kNoHarmMs = 12000, kNoHarmBlindMs = 45000;
 
+// Named allies watched in a fight (AllyTick): health level per creature id (2 above
+// half, 1 up to half, 0 up to a quarter, -1 dead), and the last one warned about,
+// which Ctrl+Enter defends when no ally is selected.
+struct AllyWatch {
+    DWORD pollAt = 0;
+    std::unordered_map<unsigned, int> level;
+    unsigned lastWarned = 0;
+    std::wstring lastWarnedName;
+    DWORD lastWarnedAt = 0;
+    bool hinted = false;  // "Защитить: Ctrl+Enter" said once per session
+};
+extern AllyWatch g_ally;
+
 struct CombatRead {
     bool ok = false;
     int mode = 0;
@@ -517,6 +530,15 @@ bool BehindNow(void* movie, unsigned id, double& bx, double& by, bool& dead);
 void GoBehind(void* movie, const Player& p, DWORD now);
 void CombatTick(void* movie, DWORD now);
 void SpeakCombatStatus(void* movie, DWORD now);
+bool IsEnemyEntry(const Entry& e);
+bool IsAllyEntry(const Entry& e);
+unsigned TargetOf(void* movie, unsigned id);
+std::wstring CreatureName(unsigned id);
+std::wstring AimWord(void* movie, unsigned enemy, const Player& pl);
+std::vector<unsigned> AttackersOf(void* movie, unsigned ally, const Player& pl);
+void Defend(void* movie, unsigned ally, const std::wstring& name, bool withMe);
+void DefendSelected(void* movie, DWORD now, bool withMe);
+void AllyTick(void* movie, DWORD now);
 std::wstring SlotKeyName(int i);
 void ReadSlotNames(void* movie);
 bool SlotEmpty(const Slot& s);

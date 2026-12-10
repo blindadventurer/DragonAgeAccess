@@ -109,6 +109,17 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
         }
         return out;
     }
+    if (cmd == L"defend") {  // defend <ally id> [all]: what Ctrl+Enter does on that ally
+        unsigned id = (unsigned)_wtoi(arg(1).c_str());
+        if (!id) return L"defend <ally id> [all]";
+        Defend(movie, id, CreatureName(id), arg(2) == L"all");
+        return L"done, see the log (defend ..., order attack ...)";
+    }
+    if (cmd == L"order") {  // order <member id> <target id>: one attack order, as the game gives it
+        unsigned m = (unsigned)_wtoi(arg(1).c_str()), t = (unsigned)_wtoi(arg(2).c_str());
+        if (!m || !t) return L"order <member id> <target id>";
+        return L"order attack -> " + std::to_wstring(OrderAttack(m, t));
+    }
     if (cmd == L"say") {
         Speak(rest(1), true);
         return L"said";
@@ -116,6 +127,20 @@ std::wstring ScannerDevCommand(void* movie, const std::wstring& line) {
     if (!Refresh(movie, now, p, true) || !p.ok) return L"no hero (not in the world?)";
     std::wstring head = L"hero " + p.name + L" (" + F1(p.x) + L"," + F1(p.y) + L") facing " + F1(p.orient) +
                         L", area \"" + g_area + L"\"";
+    if (cmd == L"targets") {  // every enemy's attack target and every ally's attackers, as spoken
+        std::wstring s = head + L", fight " + (g_cb.in ? L"on" : L"off") + L"\n";
+        std::unordered_set<std::wstring> done;
+        for (const Entry& e : g_all) {
+            bool en = IsEnemyEntry(e), al = !en && (e.kind == L"party" || IsAllyEntry(e));
+            if ((!en && !al) || !done.insert(e.id).second) continue;
+            unsigned id = (unsigned)_wtoi(e.id.c_str());
+            s += (en ? L"enemy " : L"ally ") + e.id + L" \"" + e.name + L"\" " + F1(Dist(p, e)) + L" m -> " +
+                 std::to_wstring(TargetOf(movie, id)) + L" | said:" + HealthWord(movie, e, p);
+            if (al) s += L" | attackers " + std::to_wstring(AttackersOf(movie, id, p).size());
+            s += L"\n";
+        }
+        return s;
+    }
     if (cmd == L"pos") {
         std::wstring s = head + L"\n";
         if (!g_fadeArea.empty())

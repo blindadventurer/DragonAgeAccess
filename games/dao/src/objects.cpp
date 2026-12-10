@@ -595,6 +595,65 @@ int RawInteract(void* mode, unsigned id, int* action, int* result) {
 }
 }  // namespace
 
+// Attack order for one party member (disassembly 2026-12-10, capstone over
+// DAOrigins.unpacked.exe). The default action 0x712830, action 4 (attack, jump table
+// 0x712DC4 entry 1 = 0x712B54), takes the selected characters (0x6360C0 with 0x80)
+// and for each one calls 0x7F6410(ecx = [[app + 0x114] + 0xAC], member id, target id)
+// (ret 8; it builds an attack command 0xA59E10 / 0xA5B950, queues it with
+// 0x73D060(obj, 1, cmd, 1) and runs 0x7F6370(obj, target)), then writes the target id
+// to [[member object + 0xC60] + 4] (member object = 0x5D58C0(app, id)). We do the same
+// for one member. Other callers of 0x7F6410: 0x6D4473, 0x7F6592.
+namespace {
+constexpr DWORD kAttackCmd = 0x7F6410;  // kAppPtr, kGetObj, GetObjFn: above
+using AttackCmdFn = void(__thiscall*)(void* mgr, unsigned member, unsigned target);
+
+bool AttackCodeOk() {
+    static int ok = -1;
+    if (ok < 0) {
+        static const unsigned char cmd[] = {0x6A, 0xFF, 0x68, 0x3B, 0x9B, 0xA7, 0x00, 0x64, 0xA1, 0x00, 0x00, 0x00};
+        static const unsigned char getObj[] = {0x51, 0x8B, 0x54, 0x24, 0x08};
+        // The game's own call site in the attack loop: push eax (member), call 0x7F6410.
+        static const unsigned char site[] = {0x50, 0xE8, 0x58, 0x38, 0x0E, 0x00};
+        ok = !memcmp((void*)kAttackCmd, cmd, sizeof cmd) && !memcmp((void*)kGetObj, getObj, sizeof getObj) &&
+             !memcmp((void*)0x712BB2, site, sizeof site);
+        if (!ok) LogLine(L"objects: attack order code differs, companions' orders off");
+    }
+    return ok == 1;
+}
+
+int RawOrderAttack(unsigned member, unsigned target, int* stage) {
+    __try {
+        *stage = 1;
+        void* app = *(void**)kAppPtr;
+        if (!app) return 0;
+        void* sub = *(void**)((unsigned char*)app + 0x114);
+        if (!sub) return 0;
+        void* mgr = *(void**)((unsigned char*)sub + 0xAC);
+        *stage = 2;
+        void* obj = ((GetObjFn)kGetObj)(app, member);
+        if (!obj || !((GetObjFn)kGetObj)(app, target)) return 0;
+        *stage = 3;
+        ((AttackCmdFn)kAttackCmd)(mgr, member, target);
+        *stage = 4;
+        void* ai = *(void**)((unsigned char*)obj + 0xC60);
+        if (ai) *(unsigned*)((unsigned char*)ai + 4) = target;
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+}  // namespace
+
+int OrderAttack(unsigned member, unsigned target) {
+    if (!AttackCodeOk()) return -2;
+    int stage = 0;
+    int r = RawOrderAttack(member, target, &stage);
+    wchar_t b[120];
+    swprintf_s(b, L"order attack: member %u target %u -> %d (stage %d)", member, target, r, stage);
+    LogLine(b);
+    return r;
+}
+
 int InteractWith(unsigned id, bool inCombat) {
     void* mode = inCombat ? (g_combat ? g_combat : g_explore) : (g_explore ? g_explore : g_combat);
     if (!mode) {

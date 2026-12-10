@@ -880,6 +880,30 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     замок" then "Открыто" or "Недостаточно навыка". Enter on the Redcliffe chantry crate
     or bookshelf: after the verb, "Ничего не произошло" if the game shows nothing.
     Dragon Age II: Enter on a chest still opens it, the scanner says no lock words.
+- Whom enemies attack, defend orders, ally warnings 2026-12-10 (player's idea after the tester's
+  Redcliffe night log: Murdock died in every try; core scan_combat.cpp, scanner.cpp, scan_dev.cpp,
+  scan_internal.h, objects.h; games\dao\src\objects.cpp OrderAttack; DA2 stub returns -2; built
+  for both, hot reloaded in Origins; NOT tested by the player):
+  - Scanner: an enemy says "атакует: X" / "атакует вас" (Objects.<id>.CombatTarget.ID); in a fight
+    a friendly non-party creature says "здоровье N%" and "атакующих: N", a party member
+    "атакующих: N". Folded groups ("Ополченец, всего 7") say nothing more.
+  - Ctrl+Enter on an ally or party member: each companion (Ctrl+Shift+Enter: the controlled
+    character too) gets the game's attack order on one of the ally's attackers, nearest to the
+    ally first, spread round-robin; "Защита: X. Атакующих: N. В бой: ...". With no ally
+    selected it defends the ally of the last warning (60 s). Ctrl+Enter was free in the game's
+    KeyBindings.ini and in the mod.
+  - AllyTick (every 1 s in a fight): a named ally (kind person, the only one of that name)
+    falling to 50 % and 25 %, or dying, is spoken once with distance, direction and attackers
+    ("Союзник тяжело ранен: Мердок, 20%, 96 м, слева, атакующих: 3. Защитить: Ctrl+Enter",
+    the hint once per session); neutral words ("Союзник") because names carry no gender.
+  - Dev: "targets" (every enemy's target and every ally's attackers, with the spoken words),
+    "defend <id> [all]", "order <member> <target>".
+  - Kill reports took names from the engine name cache only ("Убит: цель" in Redcliffe):
+    SetTarget now uses CreatureName (scanner entry, party, then the cache).
+  - Player test plan: the Redcliffe night save. First wave: pause, ] through enemies (each says
+    whom it attacks), PageDown to a knight or Perth (health, attackers), Ctrl+Enter, unpause:
+    companions go. Second wave: wait for "Союзник ранен: Мердок", pause, Ctrl+Enter.
+    Claude reads "defend", "order attack" and "ally" lines in the log.
 - Windmill fixes 2026-12-07 (from the tester log of 0.5.1; core nav.cpp, scan_walk.cpp,
   objects.h; games\dao\src\navgrid.cpp, objects.cpp; DA2 objects.cpp stub; built for both
   games, deployed to both with the games closed; Origins proven by the player 2026-12-07
@@ -2071,6 +2095,27 @@ Each decision with its reason, so it is not reopened by accident.
 
 ## Proven facts
 
+- Per-member attack order (capstone over DAOrigins.unpacked.exe, 2026-12-10): the default action
+  0x712830 with action 4 (jump table 0x712DC4 entry 1 = 0x712B54) loops over the selected
+  characters (0x6360C0 filter 0x80) and for each calls 0x7F6410(ecx = [[app+0x114]+0xAC], member
+  id, target id) (ret 8; builds an attack command 0xA59E10 / 0xA5B950, queues it with
+  0x73D060(obj, 1, cmd, 1), then 0x7F6370(obj, target)) and writes the target id to
+  [[member+0xC60]+4] (member object 0x5D58C0(app, id)); call site 0x712BB2. Other callers 0x6D4473,
+  0x7F6592. Proven live 2026-12-10 (player's game, paused, dev "order" / "defend 69029"):
+  "order attack ... -> 1 (stage 4)" for Leliana, Alistair, Wynne, no fault; after 7 s unpaused the
+  knight's two attackers were dead and the companions had used Калечащий выстрел, Толчок щитом;
+  the knight read "attackers 0". While paused the order waits (CombatTarget unchanged).
+  The project's Ghidra database (DragonAgeAccess.gpr) failed to open headless the same day
+  ("Unrecognized file format"): capstone (scratch x86dis.py on the unpacked exe) was used.
+- Every creature's attack target is in the GUI catalogue: Objects.<id>.CombatTarget.ID (the bare
+  .CombatTarget is a pointer-like number, 0 when none), for enemies, the party and non-party allies
+  alike; Attributes.7.Current / .Total give non-party allies' health too. Proven live 2026-12-10
+  (player's game, Redcliffe night first wave, paused, dev "val"): undead 69096 -> knight_1 68997,
+  69330 and 69100 -> knight_3 69029, 69094 -> knight_2 69018; Perth 68991 -> 69330; Alistair 3916
+  and the thug 69126 -> 69096; Leliana 17807 and a far undead 0; Perth 416/416, knights 227.8,
+  undead 255.3 max. Read the same in two samples while paused; also changes while running (2026-12-10 21:12).
+  For the feature "кого бьёт враг, приказы спутникам" (player's idea 2026-12-10).
+
 - Path grid keys (capstone over DAOrigins.unpacked.exe, 2026-12-07): the placement function
   0x7E60D0(this = placeable, arg1 = its area object) looks the grid up with
   0xA486A0(key = 0x53CC40(&[area + 4]) = [area + 0x10], the area object's id); esi keeps arg1 up
@@ -3257,6 +3302,25 @@ What went wrong and how to avoid it.
 ## Test log
 
 One line per in-game test: date, what was tested, result.
+
+- 2026-12-10 20:56-21:12 (Claude through the dev server in the player's running game, Redcliffe night
+  first wave, build of 20:55 hot reloaded): "targets" read every enemy's target and allies'
+  attackers (knight 69029 "атакующих: 2"); "defend 69029" ordered Alistair, Wynne, Leliana; the
+  player unpaused 7 s: both attackers died, no crash. Ally warnings and the keys NOT tested yet.
+
+- 2026-12-10, tester log (Desktop\soft\123\test\DAOAccess.log, 11.6 MB, 2026-12-04..12-10, release
+  0.5.2 = build Dec 7 20:15, party Morrigan / Alistair / Келарриан). Complaint: cannot save every key
+  person in the Redcliffe night battle. No crash, no exception; only 2 "Scan failed" (inventory,
+  abilities). Night area arl101ar_redcliffe_night entered 12 times, party wiped 5 times. Murdock
+  died in all 5 runs that reached it (arl100pt_siege:5 MURDOCK_DIED_IN_SIEGE, set by
+  arl100cr_village_defender.ncs on death: a real combat death, no immortality); also Tomas (8),
+  Lloyd (10), militia 1-5, drunks, once Perth (6). Run 2026-12-10 17:00: second wave (siege:23)
+  17:00:38, "Шаг выполнен" 17:00:42, walk started 17:01:08, arrived at militia_1 (the game's marker)
+  17:01:29 with Murdock still 34 m further down; militia_3 died 17:01:48, Murdock 17:02:04, the hero
+  reached his body 17:02:22. Cause: the night2 step leads to the marked militiaman, not to the square
+  where Murdock and Tomas fight, and nothing tells the player an ally is hurt. Offered to the player:
+  night2 to Murdock, ally health in the scanner and a warning when a named ally is badly hurt.
+  The same folder holds A11y.zip: a Baldur's Gate 3 mod (Script Extender Lua), not this project.
 
 - 2026-12-07 20:11-20:13 (player, build Dec 7 20:05, Windmill fixes): Redcliffe village, End to
   the windmill: "nav grids (by room, hero room 64143)", route 19 legs ("в обход, путь 188 м"),

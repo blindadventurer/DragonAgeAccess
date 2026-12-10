@@ -125,6 +125,12 @@ std::string PartyToggle(unsigned id);
 // picks the combat mode instance. Game thread only.
 int InteractWith(unsigned id, bool inCombat);
 
+// Orders one party member to attack a creature, the way the game's attack order does
+// for each selected character, without changing the selection. Returns 1 ordered,
+// 0 refused (no such object), -1 fault (logged), -2 not supported in this game.
+// Game thread only.
+int OrderAttack(unsigned member, unsigned target);
+
 // The ability the game waits to aim (its targeting state after a quickbar key, e.g.
 // Shock); 0 when none or unknown in this game. Game thread only.
 unsigned PendingAbility();

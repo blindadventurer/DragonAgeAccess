@@ -409,6 +409,9 @@ int InteractWith(unsigned id, bool inCombat) {
     return r == 1 ? action : (r == 2 ? 0 : -1);
 }
 
+// The per-member attack order is proven only in Origins (its objects.cpp).
+int OrderAttack(unsigned, unsigned) { return -2; }
+
 // The ability targeting state is proven only in Origins (its objects.cpp); Dragon
 // Age II keeps the game's own behaviour until it is found in this exe.
 unsigned PendingAbility() { return 0; }

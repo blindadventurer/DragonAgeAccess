@@ -56,19 +56,32 @@ void BehindPoint(double tx, double ty, double orientDeg, double dist, double& bx
     by = ty - std::cos(orientDeg * kPi / 180.0) * dist;
 }
 
-// ", 72%, к вам спиной" for a live enemy, ", здоровье 72%" for a party member;
-// each part only when the catalogue gives it.
+// ", 72%, к вам спиной, атакует: Мердок" for a live enemy, ", здоровье 72%" for a
+// party member, and in a fight ", здоровье 35%, атакующих: 3" for a friendly
+// creature (Murdock, a knight) and ", атакующих: 2" for a party member; each part
+// only when the catalogue gives it.
 std::wstring HealthWord(void* movie, const Entry& e, const Player& pl) {
-    bool enemy = e.foe || (e.kind == L"creature" && e.extra.find(L"враг") != std::wstring::npos);
+    bool enemy = IsEnemyEntry(e);
     bool member = e.kind == L"party";
-    if ((!enemy && !member) || e.extra == L"тело" || e.id.empty()) return L"";
+    bool ally = !enemy && !member && e.count <= 1 && IsAllyEntry(e);
+    if ((!enemy && !member && !ally) || e.extra == L"тело" || e.id.empty()) return L"";
+    if (ally && !g_cb.in) return L"";  // villagers' health outside a fight is noise
     unsigned id = (unsigned)_wtoi(e.id.c_str());
     if (id == 0) return L"";
     CombatRead r = ReadCombat(movie, id);
     if (!r.ok) return L"";
     std::wstring out;
     int p = e.hpKnown ? Pct(r.thp, r.thpMax) : -1;
-    if (p >= 0) out = (member ? L", здоровье " : L", ") + std::to_wstring(p) + L"%";
+    if (p >= 0) out = (enemy ? L", " : L", здоровье ") + std::to_wstring(p) + L"%";
+    if (!enemy) {
+        if (g_cb.in) {
+            size_t n = AttackersOf(movie, id, pl).size();
+            if (n > 0) out += L", атакующих: " + std::to_wstring(n);
+        }
+        return out;
+    }
+    std::wstring aim = AimWord(movie, id, pl);
+    if (!aim.empty()) out += L", " + aim;
     if (enemy && r.orientOk) {
         RawObject o;
         double tx = e.x, ty = e.y;
@@ -123,7 +136,7 @@ std::wstring EnemyBrief(const Player& p, const Entry& e) {
 
 void SetTarget(unsigned id, const std::wstring& name) {
     g_cb.target = id;
-    g_cb.targetName = name.empty() ? NameOf(id) : name;
+    g_cb.targetName = name.empty() ? CreatureName(id) : name;  // "Убит: цель" when the cache lacked it
     g_cb.targetBucket = -1;
     g_cb.lastThp = -1;
     g_cb.hpChangeAt = GetTickCount();
@@ -332,6 +345,214 @@ void CombatTick(void* movie, DWORD now) {
             Speak(say, false);
         }
         g_cb.targetBucket = tb;
+    }
+}
+
+// ------------------------------------------------------------ whom enemies attack
+// Player's idea 2026-12-10 (the Redcliffe night: Murdock died in every try while the
+// party fought 30 m away): on pause, hear whom each enemy attacks, how many attack an
+// ally, and send the companions at those enemies. Every creature's attack target is
+// the catalogue value Objects.<id>.CombatTarget.ID (proven live 2026-12-10, NOTEBOOK
+// Proven facts); Dragon Age II gives nothing there yet, so it stays silent.
+
+bool IsEnemyEntry(const Entry& e) {
+    return e.extra != L"тело" && (e.foe || (e.kind == L"creature" && e.extra.find(L"враг") != std::wstring::npos));
+}
+
+// A friendly creature that is not in the party: a person to talk to, a статист, or a
+// quest target that is not a foe (Murdock is both "person" and "quest").
+bool IsAllyEntry(const Entry& e) {
+    if (IsEnemyEntry(e) || e.extra == L"тело" || e.id.empty()) return false;
+    if (e.kind != L"person" && e.kind != L"extra" && e.kind != L"giver" && e.kind != L"quest") return false;
+    unsigned id = (unsigned)_wtoi(e.id.c_str());
+    if (id == 0) return false;
+    for (const Member& m : g_party)
+        if ((unsigned)_wtoi(m.id.c_str()) == id) return false;
+    return IsCreature(id);
+}
+
+unsigned TargetOf(void* movie, unsigned id) {
+    std::wstring v;
+    if (!GfxCall(movie, "DAOAccess.Val", {Utf8(L"Objects." + std::to_wstring(id) + L".CombatTarget.ID")}, &v))
+        return 0;
+    return (unsigned)wcstoul(v.c_str(), nullptr, 10);
+}
+
+// A creature's name for speech: the scanner's own entry first, then the party, then
+// the engine name cache.
+std::wstring CreatureName(unsigned id) {
+    std::wstring sid = std::to_wstring(id);
+    for (const Entry& e : g_all)
+        if (e.id == sid && e.kind != L"mention" && !e.name.empty()) return e.name;
+    for (const Member& m : g_party)
+        if (m.id == sid && !m.name.empty()) return m.name;
+    return NameOf(id);
+}
+
+// "атакует вас" / "атакует: Мердок" for an enemy with a target; empty without one.
+std::wstring AimWord(void* movie, unsigned enemy, const Player& pl) {
+    unsigned t = TargetOf(movie, enemy);
+    if (t == 0 || t == enemy) return L"";
+    if (std::to_wstring(t) == pl.id) return L"атакует вас";
+    return L"атакует: " + CreatureName(t);
+}
+
+// Live enemies of the area whose attack target is this creature, nearest to it first.
+std::vector<unsigned> AttackersOf(void* movie, unsigned ally, const Player&) {
+    RawObject a;
+    bool aPos = ReadObject(ally, a) && a.posOk;
+    std::vector<std::pair<double, unsigned>> found;
+    std::unordered_set<unsigned> seen;
+    for (const Entry& e : g_all) {
+        if (!IsEnemyEntry(e)) continue;
+        unsigned id = (unsigned)_wtoi(e.id.c_str());
+        if (id == 0 || !seen.insert(id).second) continue;
+        if (TargetOf(movie, id) != ally) continue;
+        RawObject o;
+        if (!ReadObject(id, o) || o.dead) continue;
+        double d = aPos && o.posOk ? std::hypot(o.x - a.x, o.y - a.y) : 0.0;
+        found.push_back({d, id});
+    }
+    std::sort(found.begin(), found.end());
+    std::vector<unsigned> out;
+    for (auto& f : found) out.push_back(f.second);
+    return out;
+}
+
+AllyWatch g_ally;
+
+// Ctrl+Enter (companions) or Ctrl+Shift+Enter (the whole party, you too): each one is
+// ordered to attack one of the enemies that attack this ally, spread over them, with
+// the game's own per-character attack order (OrderAttack). Orders given on pause run
+// when it ends.
+void Defend(void* movie, unsigned ally, const std::wstring& name, bool withMe) {
+    Player p;
+    std::vector<Entry> all;
+    ReadWorld(movie, p, all);
+    std::vector<unsigned> foes = AttackersOf(movie, ally, p);
+    LogLine(L"defend " + std::to_wstring(ally) + L" " + name + L": " + std::to_wstring(foes.size()) + L" attackers");
+    if (foes.empty()) {
+        Speak(name + L": атакующих нет", true);
+        return;
+    }
+    std::wstring selId, selName, leader;
+    int count = 0;
+    std::vector<Member> list;
+    if (!ReadParty(movie, selId, selName, count, leader, list)) {
+        Speak(L"Отряд недоступен", true);
+        return;
+    }
+    std::wstring sent;
+    size_t k = 0;
+    for (const Member& m : list) {
+        unsigned id = (unsigned)_wtoi(m.id.c_str());
+        if (id == 0 || id == ally) continue;
+        if (!withMe && m.id == p.id) continue;
+        RawObject o;
+        if (!ReadObject(id, o) || o.dead || (m.hpMax > 0 && m.hp <= 0)) continue;
+        int r = OrderAttack(id, foes[k % foes.size()]);
+        if (r == -2) {
+            Speak(L"Приказы спутникам здесь не поддерживаются", true);
+            return;
+        }
+        if (r != 1) continue;
+        ++k;
+        sent += (sent.empty() ? L"" : L", ") + m.name;
+    }
+    std::wstring say = L"Защита: " + name + L". Атакующих: " + std::to_wstring(foes.size()) + L". ";
+    say += sent.empty() ? L"Некого послать" : L"В бой: " + sent;
+    LogLine(L"defend: " + say);
+    Speak(say, true);
+}
+
+// Ctrl+Enter on the scanner: the selected ally or party member; on anything else, the
+// ally the last warning named (within a minute).
+void DefendSelected(void* movie, DWORD now, bool withMe) {
+    if (!g_list.empty() && g_sel < g_list.size() && !g_selKey.empty()) {
+        const Entry& e = g_list[g_sel];
+        unsigned id = (unsigned)_wtoi(e.id.c_str());
+        if (id != 0 && (e.kind == L"party" || IsAllyEntry(e))) {
+            Defend(movie, id, e.name, withMe);
+            return;
+        }
+    }
+    if (g_ally.lastWarned && (int)(now - g_ally.lastWarnedAt) < 60000) {
+        Defend(movie, g_ally.lastWarned, g_ally.lastWarnedName, withMe);
+        return;
+    }
+    Speak(L"Выберите союзника в сканере, потом Ctrl+Enter", true);
+}
+
+// Named allies in a fight (one person of that name in the area: Murdock, Perth, not
+// "Рыцарь" x3): their health at 50 and 25 percent and their death are spoken once
+// each, with where they are. Checked every second while the fight lasts; the first
+// read of each ally is silent.
+void AllyTick(void* movie, DWORD now) {
+    if (!g_cb.in) {
+        g_ally.level.clear();
+        return;
+    }
+    if ((int)(now - g_ally.pollAt) < 1000) return;
+    g_ally.pollAt = now;
+    std::unordered_map<std::wstring, int> names;
+    for (const Entry& e : g_all)
+        if (e.kind == L"person" || e.kind == L"extra") ++names[e.name];
+    Player p;
+    p.id = L"";
+    bool havePos = false;
+    std::unordered_set<unsigned> seen;
+    for (const Entry& e : g_all) {
+        if (e.kind != L"person" || names[e.name] != 1 || !IsAllyEntry(e)) continue;
+        unsigned id = (unsigned)_wtoi(e.id.c_str());
+        if (!seen.insert(id).second) continue;
+        RawObject o;
+        bool dead = !ReadObject(id, o) || o.dead;
+        int level;
+        int pct = -1;
+        if (dead) {
+            level = -1;
+        } else {
+            CombatRead r = ReadCombat(movie, id);
+            if (!r.ok || r.thpMax <= 0) continue;
+            pct = Pct(r.thp, r.thpMax);
+            level = pct <= 0 ? -1 : pct <= 25 ? 0 : pct <= 50 ? 1 : 2;
+        }
+        auto it = g_ally.level.find(id);
+        if (it == g_ally.level.end()) {
+            g_ally.level[id] = level;
+            continue;
+        }
+        if (level >= it->second) {
+            it->second = std::max(it->second, level);  // healed: warn again on the next fall
+            continue;
+        }
+        it->second = level;
+        std::wstring say;
+        if (level < 0) {
+            say = L"Союзник погиб: " + e.name;
+        } else {
+            if (!havePos) {
+                std::vector<Entry> tmp;
+                havePos = ReadWorld(movie, p, tmp);
+            }
+            Entry at = e;
+            if (o.posOk) { at.x = o.x; at.y = o.y; }
+            std::wstring dir = havePos ? Direction(p, at) : L"";
+            say = (level == 0 ? L"Союзник тяжело ранен: " : L"Союзник ранен: ") + e.name + L", " +
+                  std::to_wstring(pct) + L"%";
+            if (havePos) say += L", " + DistText(Dist(p, at)) + (dir.empty() ? L"" : L", " + dir);
+            size_t n = AttackersOf(movie, id, p).size();
+            if (n > 0) say += L", атакующих: " + std::to_wstring(n);
+            g_ally.lastWarned = id;
+            g_ally.lastWarnedName = e.name;
+            g_ally.lastWarnedAt = now;
+            if (!g_ally.hinted) {
+                g_ally.hinted = true;
+                say += L". Защитить: Ctrl+Enter";
+            }
+        }
+        LogLine(L"ally " + std::to_wstring(id) + L" level " + std::to_wstring(level) + L": " + say);
+        Speak(say, level <= 0);
     }
 }
 
