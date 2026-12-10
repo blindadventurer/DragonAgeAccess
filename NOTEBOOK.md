@@ -62,6 +62,15 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 ## Status
 
+- 2026-12-10, release v0.6.0 (player: "делай релиз"; minor bump: a new feature): feature commit
+  fdfe10b (whom enemies attack, Ctrl+Enter defend orders, ally warnings; games\dao\NOTEBOOK.md
+  Stages) and changelog commit f796af9 pushed to main; make_release.ps1 -Version 0.6.0 built
+  DAOAccess-0.6.0.zip (SHA-256 32BCF77A...A44E, 23 files), DA2Access-0.6.0.zip (E807396D...4A48,
+  22 files), installer 1.4 (32B748D1...C15F); no dev.txt, the new changelog inside. Published as a
+  normal release "0.6.0 (тестовая версия)", notes = the 0.6.0 changelog. Proven: releases/latest
+  redirects to v0.6.0, the three downloaded assets match these hashes. Released while the keys and
+  the ally warnings are NOT tested by the player (orders proven through the dev server).
+
 - 2026-12-07, release v0.5.2 (player: "закоммить и выпусти новый релиз"): fix commit 80db24d and
   changelog commit 32e2b63 pushed to main; make_release.ps1 -Version 0.5.2 built
   DAOAccess-0.5.2.zip (SHA-256 51094338...9966, 23 files), DA2Access-0.5.2.zip (CF8D0F47...7498,
