@@ -55,10 +55,17 @@ in a straight line with no way to skim. Write for that:
 
 The notebooks carry the project from one session to the next.
 
-- Read `NOTEBOOK.md` and the notebook of each game the task touches at the start of
-  every task.
-- Before ending a task, update them: stage status, new proven facts (each with how
-  it was proven), decisions, pitfalls met, and one line in the test log per in-game
-  test. Shared matters go in `NOTEBOOK.md`, game matters in that game's notebook.
+- `NOTEBOOK.md` is a short summary (split 2026-12-16): read it whole at the start of every
+  task, then the notes/<topic>.md file of the feature you work on (its index is in the
+  summary's "Notes files") and the notebook of each game the task touches
+  (games\dao\NOTEBOOK.md, games\da2\NOTEBOOK.md); search all of notes/ before calling
+  something unknown.
+- Before ending a task, update them: stage status, decisions and pitfalls that touch more
+  than one feature in the summary; new proven facts (each with how it was proven) and
+  the history of tries in the topic's notes file; one line per test of the shared parts in
+  notes/test-log.md. Game matters, in-game tests included, go in that game's notebook. A new
+  topic gets a new notes file and an index line.
+- Keep the summary under about 300 lines: details move to their notes file word for
+  word, never dropped.
 - Replace stale lines rather than adding new ones on top: the notebooks describe the
   project as it is now.

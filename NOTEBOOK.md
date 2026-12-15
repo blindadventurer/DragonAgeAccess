@@ -32,20 +32,16 @@ Newest first. Older entries are in the notes files by topic (index under "Notes 
 
 - 2026-12-10, release v0.6.0 (player: "делай релиз"; minor bump: a new feature): feature commit
   fdfe10b (whom enemies attack, Ctrl+Enter defend orders, ally warnings; games\dao\NOTEBOOK.md
-  Stages) and changelog commit f796af9 pushed to main; make_release.ps1 -Version 0.6.0 built
-  DAOAccess-0.6.0.zip (SHA-256 32BCF77A...A44E, 23 files), DA2Access-0.6.0.zip (E807396D...4A48,
-  22 files), installer 1.4 (32B748D1...C15F); no dev.txt, the new changelog inside. Published as a
-  normal release "0.6.0 (тестовая версия)", notes = the 0.6.0 changelog. Proven: releases/latest
-  redirects to v0.6.0, the three downloaded assets match these hashes. Released while the keys and
-  the ally warnings are NOT tested by the player (orders proven through the dev server).
+  Stages) and changelog commit f796af9 pushed to main (details: notes/releases.md). Released while
+  the keys and the ally warnings are NOT tested by the player (orders proven through the dev
+  server).
 
-- 2026-12-07 (tester log of 0.5.1, player: "Да, исправляй"; Origins, Redcliffe windmill): the
-  path grid is now picked by the hero's room (map key = area object id, from the exe's code)
-  and trap doors are never walls (games\dao\NOTEBOOK.md Stages, Windmill fixes 2026-12-07).
-  Shared: nav.cpp skips FloorHatch (new in objects.h; Dragon Age II returns false), a clearer
-  "walking straight" log line; scan_walk.cpp does not try to open a hatch. Built for both,
-  deployed to both with the games closed. Origins proven by the player the same evening (the
-  windmill crate opened, the walk out worked, grid keys = room ids); Dragon Age II NOT tested.
+- 2026-12-07 (tester log of 0.5.1, player: "Да, исправляй"; Origins, Redcliffe windmill): the path
+  grid is now picked by the hero's room (map key = area object id, from the exe's code) and trap
+  doors are never walls (games\dao\NOTEBOOK.md Stages, Windmill fixes 2026-12-07). Shared code:
+  notes/scanner-nav.md. Built for both, deployed to both with the games closed. Origins proven by
+  the player the same evening (the windmill crate opened, the walk out worked, grid keys = room
+  ids); Dragon Age II NOT tested.
 
 ## Notes files
 

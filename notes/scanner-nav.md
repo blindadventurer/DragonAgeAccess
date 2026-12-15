@@ -2,6 +2,9 @@
 
 Part of the shared core notebook; the summary and the index are in NOTEBOOK.md. Each game's own details are in games\dao\NOTEBOOK.md and games\da2\NOTEBOOK.md.
 
+- 2026-12-07 (Redcliffe windmill fixes, summary in NOTEBOOK.md Status): Shared: nav.cpp skips
+  FloorHatch (new in objects.h; Dragon Age II returns false), a clearer "walking straight" log line;
+  scan_walk.cpp does not try to open a hatch.
 - 2026-12-06 (tester log of 0.5.0, player: "исправляй все"; Origins): three fixes, games\dao\
   NOTEBOOK.md Stages, Tester fixes 2026-12-06. Shared: nav.cpp GatherBlockers skips doors of
   other rooms (scan::g_heroArea; Dragon Age II objects carry no area, unaffected); scanner.cpp
