@@ -1419,6 +1419,7 @@ void ScannerTick(void* movie, DWORD now, bool menuOpen) {
         PartyTick(movie, now);
         PlotTick(movie, now);
         FadeTick(movie, now);
+        PuzzleTick(movie, now);
     }
     for (int f = 0; f < 4; ++f)
         if (Pressed(g_fKeys[f], VK_F1 + f) && usable) {

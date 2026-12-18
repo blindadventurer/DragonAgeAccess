@@ -7,6 +7,8 @@ the Puzzle map section of each game notebook (Origins has most; the Dragon Age I
 main campaign has none, only the DLC). The plan discussed, not yet chosen by the
 player (the question was left open):
 
+- Done 2026-12-19: the plates of Wilhelm's Cellar (Origins, games\dao\NOTEBOOK.md Stages), the first puzzle
+  with step by step help: core\src\tileboard.h is the board logic, scan_puzzle.cpp the speech.
 - Prepare in advance from game files, no tests needed: extract the puzzle area
   (.are) and its scripts, list the portals, plates and levers with positions and
   what switches them; find the solution (in scripts, else a walkthrough on the

@@ -32,7 +32,8 @@ Newest first. Older entries are in the notes files by topic (index under "Notes 
 
 - 2026-12-19 (tester log of 0.6.0, Origins, Wilhelm's Cellar): the yellow barrier before the last room
   is no longer a wall for the walk (games\dao\NOTEBOOK.md Stages). Deployed to both games with them
-  closed, NOT tested, not released.
+  closed, NOT tested, not released. The floor plate puzzle behind it now has step by step help (same place,
+  Wilhelm's Cellar plates v1), NOT tested either: the next test or release needs a save from that cellar.
 
 - 2026-12-10, release v0.6.0 (player: "делай релиз"; minor bump: a new feature): feature commit
   fdfe10b (whom enemies attack, Ctrl+Enter defend orders, ally warnings; games\dao\NOTEBOOK.md

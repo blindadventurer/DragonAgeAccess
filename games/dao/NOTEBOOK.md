@@ -920,9 +920,25 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     "nav doors" in the log no longer lists 50967. If the walk stops at (32,-45), the guide is wrong.
   - Open: "Водозабор" (12.7,-35.3) and crystals 50978 (14.9,-26.9) were also "не дойти"; not known
     whether they lie behind the same barrier or have no walkable way.
-  - Next there: the fire puzzle, 25 plates "Напольная плита" 50914-50938 (5 x 5, 1.5 m apart by the
-    positions seen). The guide gives a 25-move solution; its tile numbering is not matched to our
-    ids, and the mod says nothing of where the fire is. DLC scripts are encrypted.
+- Wilhelm's Cellar plates v1 2026-12-19 (player: "Головоломку с плитами"; core scan_puzzle.cpp, tileboard.h,
+  tools\tileboard_test.cpp; Origins only; deployed, NOT tested in game):
+  - The puzzle is a sliding board, 25 plates "Напольная плита" (50914-50938, action 5 Use), 5 x 5, step
+    1.504 m. Cell n (1-25, row by row) stands at x = 57.83 - 1.504 * row, y = -41.94 - 1.504 * column (from 0).
+    Proven from the log: plates 50914, 50918, 50919, 50925 = cells 1, 5, 7, 11, error 0.01 m at most.
+  - The free cell is 6 at the start: with the hero at the south end only 50914, 50919, 50925 stay in the
+    scanner, exactly the neighbours of cell 6; after a load all 25 are listed until the hero comes near.
+  - Solution (gamepressure.com, The Golem in Honnleath, "Solving the riddle"): 25 moves; in our numbering
+    each is legal from free cell 6 (checked). The free cell goes 6 11 16 17 22 23 18 19 20 25 24 19 18 13 8 9
+    14 13 18 17 16 11 12 13 18 17. The guide's "up" is +x, its "left" is +y.
+  - The mod, hero within 7 m of the middle: finds the free cell from the plates that can be pressed, puts
+    the next plate under Enter (category Объекты) and says "Ход N из 25, Enter". A wrong plate: "Сдвинута не
+    та плита. Enter вернёт её на место". After a load it goes back to the last state with that free cell; not
+    known: asks for a save made before the first plate.
+  - HYPOTHESES: the pressable plates follow the free cell after every move; the starting arrangement is
+    the same in every game. Log lines: "plates: cell=id:tag:appearance:actions:usable,in play" on each change
+    and "plates free cell N, move M, press K".
+  - Test: a save before the plates; End on "Напольная плита", listen for "Ход 1 из 25", press Enter after
+    each phrase, at the end "Все плиты на месте".
 - Windmill fixes 2026-12-07 (from the tester log of 0.5.1; core nav.cpp, scan_walk.cpp,
   objects.h; games\dao\src\navgrid.cpp, objects.cpp; DA2 objects.cpp stub; built for both
   games, deployed to both with the games closed; Origins proven by the player 2026-12-07

@@ -585,6 +585,7 @@ std::wstring PassageWord(const NavPassage& ps, const std::wstring& name);
 bool FadeGo(void* movie, const Player& p, DWORD now, const std::wstring& prefix);
 void FadeStop(const wchar_t* why);
 void FadeTick(void* movie, DWORD now);
+void PuzzleTick(void* movie, DWORD now);  // floor plates of Wilhelm's Cellar (scan_puzzle.cpp)
 bool NearestReward(const Player& p, const std::vector<NavPassage>& ps, int have, Entry& out, int& need, std::wstring& key);
 std::wstring FadeLine(void* movie, const Player& p, Entry* target, bool* useTarget);
 // Задания in the Fade: the guide's goal, then this island's essences the guide cannot
