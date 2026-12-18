@@ -30,6 +30,10 @@ games\da2\NOTEBOOK.md (Dragon Age II).
 
 Newest first. Older entries are in the notes files by topic (index under "Notes files").
 
+- 2026-12-19 (tester log of 0.6.0, Origins, Wilhelm's Cellar): the yellow barrier before the last room
+  is no longer a wall for the walk (games\dao\NOTEBOOK.md Stages). Deployed to both games with them
+  closed, NOT tested, not released.
+
 - 2026-12-10, release v0.6.0 (player: "делай релиз"; minor bump: a new feature): feature commit
   fdfe10b (whom enemies attack, Ctrl+Enter defend orders, ally warnings; games\dao\NOTEBOOK.md
   Stages) and changelog commit f796af9 pushed to main (details: notes/releases.md). Released while

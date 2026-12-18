@@ -904,6 +904,25 @@ Status is one of: to do, in progress, done, blocked (with the reason).
     whom it attacks), PageDown to a knight or Perth (health, attackers), Ctrl+Enter, unpause:
     companions go. Second wave: wait for "Союзник ранен: Мердок", pause, Ctrl+Enter.
     Claude reads "defend", "order attack" and "ally" lines in the log.
+- Wilhelm's Cellar barrier 2026-12-19 (tester log of 0.6.0; core nav.cpp, objects.h; objects.cpp
+  of both games, DA2 a stub; built and deployed to both with the games closed; NOT tested in game):
+  - Cause: placeable 50967 shl200ip_puzzle_barrier at (32.6,-45.5), not usable, action 6, has
+    appearance 213 "Invisible Object, Small (Examinable)" (placeable_types.gda, BaseType 5, not a
+    door). GatherBlockers closed it for the word "barrier" in its tag, so Амалия, Китти, the floor
+    plates and Сдерживающее сооружение were "не дойти".
+  - The party steps through it: gamepressure.com, The Golem in Honnleath ("Step through the yellow
+    barrier" before the last room); it borders the reached region and the plates lie behind it.
+  - Fix: WalkThroughBarrier (appearance 213 and that exact tag) skipped by GatherBlockers. By tag
+    because shl200ip_barrier (50943-50945 by Matthias) is 213 too and must stay shut: the hero
+    passes there only by the conversation (Enter on 50969-50971, appearance 10104).
+  - No campaign .utp in the plain archives has appearance 213 with a door word in tag or name.
+  - Test: in the cellar, from Wilhelm's study, End on Китти or Амалия must say "Иду" and arrive;
+    "nav doors" in the log no longer lists 50967. If the walk stops at (32,-45), the guide is wrong.
+  - Open: "Водозабор" (12.7,-35.3) and crystals 50978 (14.9,-26.9) were also "не дойти"; not known
+    whether they lie behind the same barrier or have no walkable way.
+  - Next there: the fire puzzle, 25 plates "Напольная плита" 50914-50938 (5 x 5, 1.5 m apart by the
+    positions seen). The guide gives a 25-move solution; its tile numbering is not matched to our
+    ids, and the mod says nothing of where the fire is. DLC scripts are encrypted.
 - Windmill fixes 2026-12-07 (from the tester log of 0.5.1; core nav.cpp, scan_walk.cpp,
   objects.h; games\dao\src\navgrid.cpp, objects.cpp; DA2 objects.cpp stub; built for both
   games, deployed to both with the games closed; Origins proven by the player 2026-12-07
@@ -3302,6 +3321,12 @@ What went wrong and how to avoid it.
 ## Test log
 
 One line per in-game test: date, what was tested, result.
+
+- 2026-12-19, tester log (testers logs\DAOAccess-2026-12-19-honnleath.log, 5.1 MB, 2026-12-18 23:17 -
+  12-19 02:06, build Dec 10 21:35, party Алистер / Винн / Зевран, hero Келарриан). Complaint: a quest
+  in the place where Shale is woken. 01:51-02:06 in Погреб Вильгельма every walk to Китти, Амалия and
+  the plates said "Сейчас не дойти ... магический барьер"; about 15 minutes of searching, then saved
+  and quit. Fixed (Stages, Wilhelm's Cellar barrier).
 
 - 2026-12-10 20:56-21:12 (Claude through the dev server in the player's running game, Redcliffe night
   first wave, build of 20:55 hot reloaded): "targets" read every enemy's target and allies'

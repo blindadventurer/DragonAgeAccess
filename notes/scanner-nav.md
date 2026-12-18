@@ -2,6 +2,9 @@
 
 Part of the shared core notebook; the summary and the index are in NOTEBOOK.md. Each game's own details are in games\dao\NOTEBOOK.md and games\da2\NOTEBOOK.md.
 
+- 2026-12-19 (tester log, Wilhelm's Cellar; games\dao\NOTEBOOK.md Stages): nav.cpp skips
+  WalkThroughBarrier (new in objects.h; Dragon Age II returns false). A barrier is closed for its tag
+  word alone, so a light-only one can be a false wall. Built for and deployed to both; NOT tested.
 - 2026-12-07 (Redcliffe windmill fixes, summary in NOTEBOOK.md Status): Shared: nav.cpp skips
   FloorHatch (new in objects.h; Dragon Age II returns false), a clearer "walking straight" log line;
   scan_walk.cpp does not try to open a hatch.

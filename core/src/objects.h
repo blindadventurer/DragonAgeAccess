@@ -97,6 +97,9 @@ float DoorHalfWidth(const RawObject& o);
 // True for a trap door in the floor (a hatch): the party walks over it shut or open,
 // so the navigation never treats it as a wall. False when the game's layer cannot tell.
 bool FloorHatch(const RawObject& o);
+// True for a barrier that is only light: the party walks through it, so the navigation
+// never treats it as a wall. False when the game's layer cannot tell.
+bool WalkThroughBarrier(const RawObject& o);
 // True for a door whose state is broken open (no action left): the way is free.
 // False when the game's layer cannot tell.
 bool DoorBroken(const RawObject& o);

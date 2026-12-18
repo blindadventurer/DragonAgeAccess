@@ -949,6 +949,16 @@ bool FloorHatch(const RawObject& o) {
     }
 }
 
+// The yellow barrier before the last room of Wilhelm's Cellar (The Stone Prisoner): it
+// holds only the one inside, the party steps through it. Appearance 213 is "Invisible
+// Object, Small (Examinable)" in placeable_types.gda, not a door; it was closed for the word
+// "barrier" in its tag and cut off the room with the floor plates (tester log 2026-12-19).
+// By tag, not by appearance: shl200ip_barrier (the three segments by Matthias) has 213
+// too, and that barrier lets the party by only through a conversation.
+bool WalkThroughBarrier(const RawObject& o) {
+    return o.cls == "CCPlaceable" && o.appearance == 213 && o.tag == L"shl200ip_puzzle_barrier";
+}
+
 // A door broken open: its appearance runs on StateCnt_Door (placeable_types.gda column
 // StateController) and its state gives no action. statecnt_door.gda (2da.erf): 0
 // Closed_Unlocked (action 1 Open), 1 Closed_Locked (3 Unlock), 2 Open and 4 Open_2

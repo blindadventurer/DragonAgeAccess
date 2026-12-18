@@ -134,6 +134,7 @@ void GatherBlockers() {
         if (g_heroArea && g_heroArea != 0xFFFFFFFFu && o.area && o.area != 0xFFFFFFFFu && o.area != g_heroArea)
             continue;
         if (FloorHatch(o)) continue;  // walked over, shut or open (tester log 2026-12-07)
+        if (WalkThroughBarrier(o)) continue;  // only light (tester log 2026-12-19)
         double half = DoorHalfWidth(o);
         if (half <= 0 && (DoorWords(o.tag) || DoorWords(o.name))) half = 1.6;
         if (half <= 0) continue;
