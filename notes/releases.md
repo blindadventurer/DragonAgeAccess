@@ -2,6 +2,12 @@
 
 Part of the shared core notebook; the summary and the index are in NOTEBOOK.md. Each game's own details are in games\dao\NOTEBOOK.md and games\da2\NOTEBOOK.md.
 
+- 2026-12-19, release v0.6.1 (player: "думаю релиз можно и тут выпустить"): changelog commit d57f602 pushed to
+  main; make_release.ps1 -Version 0.6.1 built DAOAccess-0.6.1.zip (SHA-256 D9C9CFCC...32C4),
+  DA2Access-0.6.1.zip (96009F8B...CDC1), installer 1.4 (5FEB4111...7427); same entries as 0.6.0, no dev.txt,
+  no user name (ASCII and UTF-16). Normal release "0.6.1 (тестовая версия)", notes = the changelog. Proven:
+  releases/latest redirects to v0.6.1, the three downloaded assets match these hashes. Released while the
+  barrier fix and the plate help are NOT tested in the game (the notes say so for the plates).
 - 2026-12-10, release v0.6.0: make_release.ps1 -Version 0.6.0 built DAOAccess-0.6.0.zip (SHA-256
   32BCF77A...A44E, 23 files), DA2Access-0.6.0.zip (E807396D...4A48, 22 files), installer 1.4
   (32B748D1...C15F); no dev.txt, the new changelog inside. Published as a normal release "0.6.0
